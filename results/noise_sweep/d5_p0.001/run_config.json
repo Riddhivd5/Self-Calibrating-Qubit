@@ -1,0 +1,32 @@
+{
+ "args": {
+  "scenarios": [
+   "step_q1",
+   "slow_q1"
+  ],
+  "seeds": 8,
+  "strength": 4.0,
+  "phys_ramp": 3.0,
+  "refit_strength": 1.0,
+  "refit_hours": 336.0,
+  "refit_step": 2.0,
+  "shift_sigma": 1.0,
+  "n_unl": 1500,
+  "batch_sizes": [
+   100,
+   300
+  ],
+  "data_dir": "data",
+  "out_dir": "results/noise_sweep/d5_p0.001",
+  "no_detector": true,
+  "d": 5,
+  "pphys": 0.001,
+  "force": false
+ },
+ "git_commit": "1a4aea3d3b35a45360e733811c76db62e6edfba6",
+ "time": "2026-11-20 08:28:57",
+ "numpy": "2.5.3",
+ "stim": "1.16.0",
+ "pymatching": "2.4.0",
+ "cmd": "ler_comparison.py --scenarios step_q1 slow_q1 --seeds 8 --no-detector --d 5 --pphys 0.001 --out-dir results/noise_sweep/d5_p0.001"
+}
