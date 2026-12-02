@@ -21,7 +21,8 @@ dataset. All QEC results are Stim simulations; the monitor and adaptation are so
 |---|---|
 | `data/` | 149 snapshots from ibm_fez, 11-27 Sep 2026: `iq_*.npz` (1000 kerneled IQ shots per state per qubit, q0-q2) and `metadata_*.json` (timestamp, backend, job id, measurement type, and per qubit T1, T2, readout error and readout length, plus the backend calibration time) |
 | `collect_data.py`, `run_collection.bat` | IBM collection job (SamplerV2, kerneled readout) and the Windows scheduler wrapper |
-| `iq_generator*.py` | IQ drift generator: base model, controlled drift, measured events, profiles refit to the IBM data |
+| `selfcal_readout/` | IQ drift generator as an installable package (`pip install .`): base model, measured events, profiles refit to the IBM data, controlled drift. `iq_generator*.py` at the root are aliases of these modules, so older scripts run unchanged |
+| `notebooks/validate_generator.ipynb` | Generator vs Lienhard et al. (t = 0), vs the 149 IBM snapshots, and its drift over time vs the real centroids |
 | `analysis/` | `refit_generator.py` (fit generator drift to the 149 snapshots, 200-resample bootstrap), `validate_lienhard.py` (generator vs Lienhard et al. and the real data), outputs in `refit_results/` |
 | `drift_framework.py` | Stim circuits with readout and physical noise; syndrome features (fire rate, round-to-round correlation, per-ancilla asymmetry) |
 | `adaptive_boundary.py` | Shared `classify` and `misassign` |
@@ -49,6 +50,9 @@ Run everything from the repo root.
 | Drift monitor: false alarms, detection of 0.25-0.35 sigma | `detector_scoring.py` | `results/detector_scoring/` |
 | Attribution AUC 0.90; >= 0.997 vs gate/data/T1/dephasing; reset errors | `attribution_heldout.py` | `results/attribution_heldout/` |
 | RTL vs bit-exact model, 0 mismatches | `rtl/validate_discriminator.py` (needs Icarus Verilog) | `results/rtl_validation/` |
+| Attribution ROC figure (single column) | `attribution_heldout.py --roc-points`, then `roc_figure.py results/attribution_heldout` | `results/attribution_heldout/roc_figure_w250.pdf` |
+| Label-free per-sample SGD vs batch EM (mechanism b, software model, misassignment only) | `sgd_boundary.py` | `results/sgd_boundary/` |
+| Noise-regime sweep, d = 3 and 5, p = 0.0005-0.005 (not in the HiPC paper) | `ler_comparison.py --d D --pphys P`, then `noise_sweep_report.py results/noise_sweep` | `results/noise_sweep/` |
 
 Earlier Gate 2 runs are in `results/gate2/`; `results/regression/` holds consistency checks of `ler_comparison.py`.
 
@@ -62,11 +66,14 @@ python ler_comparison.py --scenarios physical_quiet_q1 step_physical_q1 --seeds 
 python closed_loop_report.py results/closed_loop
 ```
 
+The noise sweep uses the same script with `--scenarios step_q1 slow_q1 --seeds 8 --no-detector --d D --pphys P --out-dir results/noise_sweep/dD_pP`
+for D in 3, 5 and P in 0.0005, 0.001, 0.002, 0.0035, 0.005 (each folder's `run_config.json` holds the exact command).
+
 These runs take a long time; `ler_comparison.py` refuses to overwrite an existing output folder unless given `--force`.
 
 ## Requirements
 
-Python 3 with numpy, scipy, matplotlib, scikit-learn, stim and pymatching. Data collection also needs qiskit and
+Python 3 with numpy, scipy, matplotlib, scikit-learn, stim and pymatching (the generator package alone needs only numpy). The notebook needs Jupyter. Data collection also needs qiskit and
 qiskit-ibm-runtime with an IBM Quantum account. RTL validation needs Icarus Verilog (`iverilog`, `vvp`) on PATH.
 
 ## Branches
