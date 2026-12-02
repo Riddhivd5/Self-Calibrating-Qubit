@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "selfcal-readout"
+version = "1.5.0"
+description = "Drift-capable IQ readout generator for superconducting qubits, fitted to IBM ibm_fez data"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["numpy"]
+
+[tool.setuptools]
+packages = ["selfcal_readout"]
+
+[tool.setuptools.package-data]
+selfcal_readout = ["refit_params.json"]
