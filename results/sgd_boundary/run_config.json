@@ -1,0 +1,18 @@
+{
+ "args": {
+  "out_dir": "results/sgd_boundary",
+  "force": false,
+  "tune_seeds": 3,
+  "test_seeds": 8
+ },
+ "cmd": "sgd_boundary.py --out-dir results/sgd_boundary",
+ "gammas": [
+  0.015625,
+  0.0078125,
+  0.00390625,
+  0.001953125,
+  0.0009765625
+ ],
+ "numpy": "2.5.3",
+ "time": "2026-11-25 11:38:34"
+}
