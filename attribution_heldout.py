@@ -166,6 +166,7 @@ def main():
     ap.add_argument("--tune-iters", type=int, default=13)
     ap.add_argument("--boot", type=int, default=1000)
     ap.add_argument("--null", type=int, default=200, help="label shuffles for the null")
+    ap.add_argument("--roc-points", action="store_true", help="also write the plotted ROC curves to attribution_heldout_roc_points.csv (changes nothing else)")
     a = ap.parse_args()
     os.makedirs(a.out_dir, exist_ok=True)
     outs = [os.path.join(a.out_dir, f) for f in ("attribution_heldout.md", "attribution_heldout.csv", "attribution_heldout_config.json",
@@ -176,6 +177,7 @@ def main():
     json.dump(dict(args=vars(a), cmd=" ".join(sys.argv), time=time.strftime("%Y-%m-%d %H:%M:%S"), numpy=np.__version__, stim=stim.__version__,
                    sklearn=sklearn.__version__), open(outs[2], "w"), indent=1)
     rng = np.random.default_rng(0)
+    roc_rows = []                      # (window, curve, fpr, tpr), written only with --roc-points
     d, pp = a.d, a.pphys
     healthy = Source(d, pp, "healthy", 0.0, 1)
     lay = Layout(healthy.circ)
@@ -233,6 +235,7 @@ def main():
                 if name == "all three":
                     fpr, tpr, _ = roc_curve(yb, s)
                     axes[wi].plot(fpr, tpr, lw=2, label=("all kinds" if "reset" in phys else "all but reset") + f", all three (AUC {auc:.2f})")
+                    roc_rows += [(win, "all kinds" if "reset" in phys else "all but reset", x, y) for x, y in zip(fpr, tpr)]
             L.append("")
         L.append("Two nulls. Shuffling the TEST labels gives the band a classifier with no information reaches on a test set of this size. "
                  "Training on shuffled labels shows what the fitted model does without label information; with one or two features it still "
@@ -258,6 +261,7 @@ def main():
             X2, y2 = stack(Xte, READOUT + (p,), a.test_levels)
             fpr, tpr, _ = roc_curve(y2, m(X2))
             axes[wi].plot(fpr, tpr, lw=1, label=f"vs {p} (AUC {roc_auc_score(y2, m(X2)):.2f})")
+            roc_rows += [(win, f"vs {p}", x, y) for x, y in zip(fpr, tpr)]
         L.append("")
         # ---- 3. by held-out level
         L.append("### AUC by held-out level, all three features, all kinds pooled")
@@ -290,6 +294,11 @@ def main():
     axes[0].set_ylabel("true positive rate (positive = readout drift)")
     fig.tight_layout()
     fig.savefig(outs[3], dpi=150)
+    if a.roc_points:
+        with open(os.path.join(a.out_dir, "attribution_heldout_roc_points.csv"), "w", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow(["window", "curve", "fpr", "tpr"])
+            w.writerows(roc_rows)
     open(outs[0], "w").write("\n".join(L) + "\n")
     keys = []
     for r in rows:
