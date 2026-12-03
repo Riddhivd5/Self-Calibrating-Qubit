@@ -1,0 +1,273 @@
+// ============================================================================
+// recentre.v
+//
+// Label-free boundary re-centring (one EM + pi step per batch, then
+// c <- c + eta (c_EM - c)). Bit-exact reference: rtl/recentre_model.py;
+// number formats are documented there.
+//
+//   load pulse   -> take the initial centroids, constants and batch length,
+//                   compute the logit and discriminator coefficients
+//   in_valid     -> one unlabelled Q1.15 point, accepted when in_ready is high
+//                   (about 11 clocks per point)
+//   after n_batch points -> four divisions, eta step, new coefficients;
+//                   eta is sampled when the last point of the batch is taken
+//   upd_done     -> one-clock pulse when the coefficients of a batch update
+//                   (or of a load) are valid on the outputs
+//
+// Arithmetic units: ONE registered 25 x 16 signed multiplier (one DSP48E1)
+// for the four per-point products; one bit-serial multiplier and one
+// bit-serial divider for the once-per-batch work; the sigmoid table is a
+// synchronous ROM (sigmoid_lut.mem).
+//
+// Input ranges: centroids signed 24 bit (|c| < 1), 1 <= n_batch <= 65535.
+// If |alpha| or |beta| does not fit 25 bits signed, `overflow` is set, points
+// are accepted and ignored and no further update happens until the next load.
+// The discriminator coefficients stay those of the current centroids.
+// ============================================================================
+
+module recentre #(
+    parameter LUT_FILE = "sigmoid_lut.mem"
+)(
+    input  wire                clk,
+    input  wire                rst_n,          // active-low synchronous reset
+
+    input  wire                load,           // pulse; overrides anything in progress
+    input  wire signed [23:0]  init_c0i, init_c0q, init_c1i, init_c1q,   // FRAC 23
+    input  wire        [27:0]  inv_sig2,       // FRAC 16, unsigned (sampled on load)
+    input  wire signed [23:0]  logit_prior,    // FRAC 16 (sampled on load)
+    input  wire        [15:0]  n_batch,        // points per update (sampled on load)
+    input  wire        [15:0]  eta,            // Q0.16
+
+    input  wire                in_valid,
+    output wire                in_ready,
+    input  wire signed [15:0]  in_i, in_q,     // Q1.15
+
+    output wire                busy,           // computing coefficients or an update
+    output reg                 upd_done,
+    output reg                 configured,     // a load has completed
+    output reg                 overflow,
+    output reg  signed [23:0]  c0i, c0q, c1i, c1q,
+    output reg  signed [15:0]  coef_a, coef_b, coef_c,      // Q1.15, for discriminator.v
+    output reg         [15:0]  n_seen          // points in the current batch
+);
+
+    localparam SMW = 64;                       // serial multiplier: signed multiplicand
+    localparam UMW = 28;                       // unsigned multiplier
+    localparam NUMW = 56;                      // divider numerator magnitude
+    localparam DENW = 29;                      // divider denominator
+    localparam [DENW-1:0] MIN_WEIGHT = 40960;  // 10 * 4096
+
+    localparam S_IDLE  = 5'd0,  S_SQ    = 5'd1,  S_SQW  = 5'd2,  S_H    = 5'd3,  S_ALW  = 5'd4,  S_BEW  = 5'd5,
+               S_GAW   = 5'd6,  S_ACC   = 5'd7,  S_P1   = 5'd8,  S_P2   = 5'd9,  S_P3   = 5'd10, S_P4   = 5'd11,
+               S_P5    = 5'd12, S_P6    = 5'd13, S_P7   = 5'd14, S_P8   = 5'd15, S_P9   = 5'd16, S_P10  = 5'd17,
+               S_DSEL  = 5'd18, S_DIV   = 5'd19, S_DIFF = 5'd20, S_STEP = 5'd21, S_NEXT = 5'd22, S_ERR  = 5'd23,
+               S_DGO   = 5'd24;
+
+    reg [4:0] st;
+
+    // ---------------------------------------------------------------- constants held from load
+    reg        [27:0] inv_r;
+    reg signed [23:0] prior_r;
+    reg        [15:0] nb_r, eta_r;
+
+    // ---------------------------------------------------------------- bit-serial multiplier
+    reg signed [SMW-1:0] mc, sprod;
+    reg        [UMW-1:0] mp;
+    wire                 mdone = (mp == 0);
+
+    // ---------------------------------------------------------------- coefficient computation
+    reg [1:0]          sqk;                    // which of the four squares
+    reg signed [51:0]  sqacc;                  // |c0|^2 - |c1|^2, FRAC 46
+    wire signed [23:0] sq_src = (sqk == 2'd0) ? c0i : (sqk == 2'd1) ? c0q : (sqk == 2'd2) ? c1i : c1q;
+    wire        [23:0] sq_mag = sq_src[23] ? (~sq_src + 24'd1) : sq_src;
+    wire signed [27:0] h      = sqacc >>> 24;  // h = (|c0|^2 - |c1|^2) / 2, FRAC 23
+    wire signed [24:0] wI     = $signed({c1i[23], c1i}) - $signed({c0i[23], c0i});
+    wire signed [24:0] wQ     = $signed({c1q[23], c1q}) - $signed({c0q[23], c0q});
+    wire signed [SMW-1:0] mshift = sprod >>> 23;
+
+    function signed [15:0] sat16;              // (x >>> 8) saturated to 16 bits
+        input signed [27:0] x;
+        reg signed [27:0] y;
+        begin
+            y = x >>> 8;
+            if (y > 28'sd32767)        sat16 = 16'sh7fff;
+            else if (y < -28'sd32768)  sat16 = 16'sh8000;
+            else                       sat16 = y[15:0];
+        end
+    endfunction
+
+    wire fits25 = (mshift <= 64'sd16777215) && (mshift >= -64'sd16777216);
+
+    reg signed [24:0] alpha, beta;
+    reg signed [40:0] gamma;
+    reg               alpha_ok;
+
+    // ---------------------------------------------------------------- per-point path
+    reg signed [15:0] pi_r, pq_r;
+    reg signed [24:0] ma;                      // shared multiplier input registers
+    reg signed [15:0] mb;
+    reg signed [40:0] m;
+    reg signed [47:0] acc;
+    reg        [9:0]  idx;
+    (* rom_style = "block" *) reg [12:0] lut [0:1023];
+    reg        [12:0] rom_q, r;
+
+    initial $readmemh(LUT_FILE, lut);
+
+    always @(posedge clk) m <= ma * mb;        // the only DSP multiplier
+    always @(posedge clk) rom_q <= lut[idx];
+
+    wire signed [47:0] gamma_sh = $signed(gamma) <<< 15;
+    wire signed [47:0] acc_sh   = acc >>> 25;
+    // table index = clamp((acc >>> 25) + 512, 0, 1023), done by inspecting the upper bits instead of adding and comparing
+    wire               in_range = (acc_sh[47:9] == {39{acc_sh[47]}});
+    wire        [9:0]  idx_c    = in_range ? {~acc_sh[9], acc_sh[8:0]} : (acc_sh[47] ? 10'd0 : 10'd1023);
+
+    reg        [27:0] R1;                      // sum r
+    reg signed [47:0] XI1, XQ1;                // sum r*I, r*Q
+    reg signed [31:0] SI, SQ;                  // sum I, Q
+
+    // ---------------------------------------------------------------- batch update
+    reg [1:0]  j;                              // 0: c0 I, 1: c0 Q, 2: c1 I, 3: c1 Q
+    wire [DENW-1:0] n_one   = {1'b0, nb_r, 12'd0};                       // n * 4096
+    wire [DENW-1:0] R0      = n_one - {1'b0, R1};
+    wire signed [47:0] XI0  = $signed({{4{SI[31]}}, SI, 12'd0}) - XI1;
+    wire signed [47:0] XQ0  = $signed({{4{SQ[31]}}, SQ, 12'd0}) - XQ1;
+    wire signed [47:0] xsel = (j == 2'd0) ? XI0 : (j == 2'd1) ? XQ0 : (j == 2'd2) ? XI1 : XQ1;
+    wire [DENW-1:0]    rsel = j[1] ? {1'b0, R1} : R0;
+    wire signed [23:0] csel = (j == 2'd0) ? c0i : (j == 2'd1) ? c0q : (j == 2'd2) ? c1i : c1q;
+
+    reg signed [47:0] xsel_r;                  // selected sum and weight, registered to keep the adder chains short
+    reg [DENW-1:0]    rsel_r;
+    wire [47:0]       xmag = xsel_r[47] ? (~xsel_r + 48'd1) : xsel_r;
+
+    reg [NUMW-1:0]  dnum;                      // restoring divider: numerator shifts out, quotient shifts in
+    reg [DENW:0]    drem;
+    reg [DENW-1:0]  dden;
+    reg             dneg;
+    reg [5:0]       dcnt;
+    wire [DENW:0]   rem_sh = {drem[DENW-1:0], dnum[NUMW-1]};
+    wire            ge     = rem_sh >= {1'b0, dden};
+
+    reg signed [25:0] e_c;                     // EM centroid of the selected component
+    wire signed [25:0] diff = e_c - $signed({{2{csel[23]}}, csel});
+    wire signed [SMW-1:0] stepv = sprod >>> 16;
+    wire signed [23:0] c_new = csel + stepv[23:0];
+
+    assign in_ready = (st == S_ACC) || (st == S_IDLE) || (st == S_ERR);
+    assign busy     = !((st == S_ACC) || (st == S_IDLE) || (st == S_ERR) || (st >= S_P1 && st <= S_P10));
+
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            st <= S_IDLE; upd_done <= 1'b0; configured <= 1'b0; overflow <= 1'b0;
+            c0i <= 0; c0q <= 0; c1i <= 0; c1q <= 0; coef_a <= 0; coef_b <= 0; coef_c <= 0; n_seen <= 0;
+            inv_r <= 0; prior_r <= 0; nb_r <= 0; eta_r <= 0; mc <= 0; mp <= 0; sprod <= 0; sqk <= 0; sqacc <= 0;
+            alpha <= 0; beta <= 0; gamma <= 0; alpha_ok <= 1'b0; pi_r <= 0; pq_r <= 0; ma <= 0; mb <= 0; acc <= 0;
+            idx <= 0; r <= 0; R1 <= 0; XI1 <= 0; XQ1 <= 0; SI <= 0; SQ <= 0; j <= 0; dnum <= 0; drem <= 0; dden <= 0;
+            dneg <= 1'b0; dcnt <= 0; e_c <= 0; xsel_r <= 0; rsel_r <= 0;
+        end else if (load) begin
+            c0i <= init_c0i; c0q <= init_c0q; c1i <= init_c1i; c1q <= init_c1q;
+            inv_r <= inv_sig2; prior_r <= logit_prior; nb_r <= n_batch;
+            R1 <= 0; XI1 <= 0; XQ1 <= 0; SI <= 0; SQ <= 0; n_seen <= 0;
+            sqk <= 0; sqacc <= 0; mp <= 0; upd_done <= 1'b0; configured <= 1'b0; overflow <= 1'b0;
+            st <= S_SQ;
+        end else begin
+            upd_done <= 1'b0;
+            if (!mdone) begin
+                if (mp[0]) sprod <= sprod + mc;
+                mc <= mc <<< 1;
+                mp <= mp >> 1;
+            end
+            case (st)
+                // ------------------------------------------------ coefficients from the current centroids
+                S_SQ: begin
+                    mc <= $signed({40'd0, sq_mag}); mp <= {4'd0, sq_mag}; sprod <= 0; st <= S_SQW;
+                end
+                S_SQW: if (mdone) begin
+                    sqacc <= sqk[1] ? sqacc - $signed(sprod[51:0]) : sqacc + $signed(sprod[51:0]);
+                    sqk   <= sqk + 2'd1;
+                    st    <= (sqk == 2'd3) ? S_H : S_SQ;
+                end
+                S_H: begin
+                    mc <= wI; mp <= inv_r; sprod <= 0; st <= S_ALW;
+                end
+                S_ALW: if (mdone) begin
+                    alpha <= mshift[24:0]; alpha_ok <= fits25;
+                    mc <= wQ; mp <= inv_r; sprod <= 0; st <= S_BEW;
+                end
+                S_BEW: if (mdone) begin
+                    beta <= mshift[24:0]; alpha_ok <= alpha_ok && fits25;
+                    mc <= h; mp <= inv_r; sprod <= 0; st <= S_GAW;
+                end
+                S_GAW: if (mdone) begin
+                    gamma  <= $signed(mshift[40:0]) + prior_r;          // both signed: the prior may be negative
+                    coef_a <= sat16(wI); coef_b <= sat16(wQ); coef_c <= sat16(h);
+                    upd_done <= 1'b1; configured <= 1'b1;
+                    if (alpha_ok) st <= S_ACC;
+                    else begin overflow <= 1'b1; st <= S_ERR; end
+                end
+                // ------------------------------------------------ one point
+                S_ACC: if (in_valid) begin pi_r <= in_i; pq_r <= in_q; eta_r <= eta; st <= S_P1; end   // eta of the last point counts
+                S_P1:  begin ma <= alpha; mb <= pi_r; st <= S_P2; end
+                S_P2:  begin ma <= beta;  mb <= pq_r; st <= S_P3; end           // m <= alpha * I
+                S_P3:  begin acc <= $signed(m) + gamma_sh; st <= S_P4; end       // m <= beta * Q
+                S_P4:  begin acc <= acc + $signed(m); st <= S_P5; end
+                S_P5:  begin
+                    idx <= idx_c;
+                    st  <= S_P6;
+                end
+                S_P6:  st <= S_P7;                                              // ROM read
+                S_P7:  begin r <= rom_q; ma <= $signed({12'd0, rom_q}); mb <= pi_r; st <= S_P8; end
+                S_P8:  begin mb <= pq_r; st <= S_P9; end                         // m <= r * I
+                S_P9:  begin XI1 <= XI1 + $signed(m); st <= S_P10; end           // m <= r * Q
+                S_P10: begin
+                    XQ1 <= XQ1 + $signed(m);
+                    R1  <= R1 + r;
+                    SI  <= SI + pi_r;
+                    SQ  <= SQ + pq_r;
+                    n_seen <= n_seen + 16'd1;
+                    if (n_seen + 16'd1 == nb_r) begin j <= 0; st <= S_DSEL; end
+                    else st <= S_ACC;
+                end
+                // ------------------------------------------------ batch update, one component at a time
+                S_DSEL: begin xsel_r <= xsel; rsel_r <= rsel; st <= S_DGO; end
+                S_DGO: begin
+                    if (rsel_r > MIN_WEIGHT) begin
+                        dnum <= {xmag, 8'd0}; dden <= rsel_r; dneg <= xsel_r[47]; drem <= 0; dcnt <= NUMW - 1; st <= S_DIV;
+                    end else begin
+                        e_c <= $signed({{2{csel[23]}}, csel}); st <= S_DIFF;     // keep this centroid
+                    end
+                end
+                S_DIV: begin
+                    drem <= ge ? rem_sh - {1'b0, dden} : rem_sh;
+                    dnum <= {dnum[NUMW-2:0], ge};
+                    if (dcnt == 0) begin
+                        e_c <= dneg ? -$signed({dnum[24:0], ge}) : $signed({dnum[24:0], ge});
+                        st  <= S_DIFF;
+                    end else
+                        dcnt <= dcnt - 6'd1;
+                end
+                S_DIFF: begin mc <= diff; mp <= {12'd0, eta_r}; sprod <= 0; st <= S_STEP; end
+                S_STEP: if (mdone) begin
+                    case (j)
+                        2'd0: c0i <= c_new;
+                        2'd1: c0q <= c_new;
+                        2'd2: c1i <= c_new;
+                        default: c1q <= c_new;
+                    endcase
+                    st <= S_NEXT;
+                end
+                S_NEXT: begin
+                    if (j == 2'd3) begin
+                        R1 <= 0; XI1 <= 0; XQ1 <= 0; SI <= 0; SQ <= 0; n_seen <= 0;
+                        sqk <= 0; sqacc <= 0; st <= S_SQ;
+                    end else begin
+                        j <= j + 2'd1; st <= S_DSEL;
+                    end
+                end
+                default: ;                                                       // S_IDLE, S_ERR
+            endcase
+        end
+    end
+
+endmodule

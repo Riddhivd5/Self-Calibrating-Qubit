@@ -31,6 +31,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 import detector_model as dm
 
 LANES, CNT_W = 24, 24
+SEARCH_CLKS = 2000                # the threshold search must finish within this many clocks
 
 
 class Stim:
@@ -38,6 +39,7 @@ class Stim:
 
     def __init__(self):
         self.lines, self.expect = [], []
+        self.search_gap = True          # leave SEARCH_CLKS idle clocks after the reference
         self.wb = 0
         self.cal = 0
         self._reset_state()
@@ -73,8 +75,11 @@ class Stim:
             if self.det is None:
                 self.expect.append((n, 0, 0, None, 0))
             else:
+                had_t = self.det.t is not None
                 a = self.det.window(n)
                 self.expect.append((n, int(a is not None), int(bool(a)), self.det.t, self.cal))
+                if not had_t and self.det.t is not None and self.search_gap:
+                    self.idle(SEARCH_CLKS)
 
     def window_bits(self, bits, gap_p=0.0, rng=None):
         """bits: flat 0/1 array of length win_beats * LANES."""
@@ -245,6 +250,49 @@ def main():
         st.idle(4)
         results.append(compare("reset", st, tmp))
 
+        # 5. long windows: large counts exercise the full arithmetic widths
+        st = Stim(); st.idle(3, rst_n=0); st.idle(3)
+        for wb, dens, jitter in ((200000, 0.5, 0.0005), (524287, 0.9, 0.02), (524287, 0.05, 0.0), (100000, 0.001, 0.0002)):
+            nmax = wb * LANES
+            st.start(wb)
+            def const_window(n):                    # n events, packed as full beats plus one partial beat
+                full, rest = divmod(int(n), LANES)
+                words = [(1 << LANES) - 1] * full + ([(1 << rest) - 1] if full < wb else [])
+                words += [0] * (wb - len(words))
+                for w in words:
+                    st.beat_(w)
+            for _ in range(6):
+                const_window(np.clip(round(nmax * (dens + rng.normal(0, jitter))), 0, nmax))
+            t = st.det.t
+            for n in (t - 1, t):
+                if 0 <= n <= nmax:
+                    const_window(n)
+        st.idle(4)
+        results.append(compare("long", st, tmp))
+
+        # 6. windows arriving while the search is still running: reported unarmed, with correct counts, then armed again
+        st = Stim(); st.idle(3, rst_n=0); st.idle(3)
+        st.search_gap = False
+        wb = 130; nmax = wb * LANES
+        st.start(wb)
+        for _ in range(40):
+            st.window_bits((rng.random(nmax) < 0.05).astype(np.uint8))
+        st.idle(4)
+        rows = run_rtl(st, tmp)
+        got = [tuple(int(v) for v in r[1:]) for r in rows if r[0] != "X"]
+        first = next(i for i, g in enumerate(got) if g[1])
+        bad = len(got) != len(st.expect) or any(r[0] == "X" for r in rows)
+        bad += sum(g[0] != e[0] for g, e in zip(got, st.expect))
+        bad += sum(not (g[1] == 1 and g[2] == e[2] and g[3] == e[3]) for g, e in zip(got[first:], st.expect[first:]))
+        bad += sum(g[1] != 0 or g[2] != 0 for g in got[:first])
+        busy = dict(test="busy", cycles=len(st.lines), windows_expected=len(st.expect), windows_rtl=len(got),
+                    armed_windows=len(got) - first, alarms=sum(g[2] for g in got), calibrations=1, x_outputs=0,
+                    count_mismatches=int(bad), armed_mismatches=0, alarm_mismatches=0, threshold_mismatches=0,
+                    unarmed_while_searching=first - 6, seconds=0.0)
+        busy["pass"] = not bad and 0 < first - 6 <= SEARCH_CLKS // wb
+        results.append(busy)
+        print(f"busy    windows unarmed during search {first - 6}, mismatches {int(bad)}  {'PASS' if busy['pass'] else 'FAIL'}")
+
     fc = float_check(stim_counts, np.random.default_rng(1))
     ok = all(r["pass"] for r in results)
     iv = subprocess.run(["iverilog", "-V"], capture_output=True, text=True).stdout.splitlines()[0]
@@ -276,8 +324,8 @@ def main():
           "the float version rounds 0.3 to 0.30000000000000004 and alarms there, the integer version applies the strict '>' exactly).",
           f"- Stim windows: {fc['stim']['windows']} windows, {fc['stim']['disagreements']} disagreements.", "",
           "## Notes", "",
-          "- The threshold is computed on chip once per calibration by a binary search (4 clocks per step); windows that end before it "
-          "finishes are reported unarmed. With windows longer than 128 beats this never happens.",
+          "- No DSP multiplier: one bit-serial multiplier is shared by all calibration products. The threshold search takes under "
+          f"{SEARCH_CLKS} clocks; windows that end during it are reported unarmed (test 'busy').",
           "- start must be asserted with det_valid low on that cycle and the two before it, so no beat is in flight.",
           "- Attribution features (round-to-round correlation, per-ancilla asymmetry) are not in this RTL yet."]
     open(out_md, "w").write("\n".join(L) + "\n")

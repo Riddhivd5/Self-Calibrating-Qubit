@@ -1,0 +1,136 @@
+{
+ "iverilog": "Icarus Verilog version 12.0 (stable) ()",
+ "rtl": [
+  {
+   "test": "edges",
+   "clocks": 28705,
+   "longest_busy_clocks": 434,
+   "points": 1121,
+   "loads": 23,
+   "updates": 45,
+   "centroids_kept_by_min_weight": 38,
+   "outputs_expected": 68,
+   "outputs_rtl": 68,
+   "overflow_outputs": 1,
+   "mismatches": 0,
+   "x_or_hang": 0,
+   "seconds": 0.2,
+   "pass": true
+  },
+  {
+   "test": "restart",
+   "clocks": 74627,
+   "longest_busy_clocks": 469,
+   "points": 3510,
+   "loads": 100,
+   "updates": 59,
+   "centroids_kept_by_min_weight": 70,
+   "outputs_expected": 159,
+   "outputs_rtl": 159,
+   "overflow_outputs": 0,
+   "mismatches": 0,
+   "x_or_hang": 0,
+   "seconds": 0.3,
+   "pass": true
+  },
+  {
+   "test": "random",
+   "clocks": 1141711,
+   "longest_busy_clocks": 491,
+   "points": 68991,
+   "loads": 400,
+   "updates": 1169,
+   "centroids_kept_by_min_weight": 1431,
+   "outputs_expected": 1569,
+   "outputs_rtl": 1569,
+   "overflow_outputs": 10,
+   "mismatches": 0,
+   "x_or_hang": 0,
+   "seconds": 4.6,
+   "pass": true
+  },
+  {
+   "test": "sim",
+   "clocks": 4377613,
+   "longest_busy_clocks": 471,
+   "points": 387000,
+   "loads": 6,
+   "updates": 258,
+   "centroids_kept_by_min_weight": 0,
+   "outputs_expected": 264,
+   "outputs_rtl": 264,
+   "overflow_outputs": 0,
+   "mismatches": 0,
+   "x_or_hang": 0,
+   "seconds": 20.8,
+   "pass": true
+  },
+  {
+   "test": "real",
+   "clocks": 15174839,
+   "longest_busy_clocks": 477,
+   "points": 1341000,
+   "loads": 6,
+   "updates": 894,
+   "centroids_kept_by_min_weight": 0,
+   "outputs_expected": 900,
+   "outputs_rtl": 900,
+   "overflow_outputs": 0,
+   "mismatches": 0,
+   "x_or_hang": 0,
+   "seconds": 65.9,
+   "pass": true
+  }
+ ],
+ "q15_discriminator": [
+  {
+   "qubit": 0,
+   "eta": 0.3,
+   "points": 298000,
+   "decisions_differ": 1,
+   "misassign_pct_float_classifier": 2.0966442953020135,
+   "misassign_pct_q15_discriminator": 2.0963087248322148
+  },
+  {
+   "qubit": 0,
+   "eta": 0.9,
+   "points": 298000,
+   "decisions_differ": 3,
+   "misassign_pct_float_classifier": 2.1043624161073824,
+   "misassign_pct_q15_discriminator": 2.104697986577181
+  },
+  {
+   "qubit": 1,
+   "eta": 0.3,
+   "points": 298000,
+   "decisions_differ": 7,
+   "misassign_pct_float_classifier": 2.235570469798658,
+   "misassign_pct_q15_discriminator": 2.2365771812080535
+  },
+  {
+   "qubit": 1,
+   "eta": 0.9,
+   "points": 298000,
+   "decisions_differ": 7,
+   "misassign_pct_float_classifier": 2.2493288590604026,
+   "misassign_pct_q15_discriminator": 2.248993288590604
+  },
+  {
+   "qubit": 2,
+   "eta": 0.3,
+   "points": 298000,
+   "decisions_differ": 0,
+   "misassign_pct_float_classifier": 0.5050335570469798,
+   "misassign_pct_q15_discriminator": 0.5050335570469798
+  },
+  {
+   "qubit": 2,
+   "eta": 0.9,
+   "points": 298000,
+   "decisions_differ": 0,
+   "misassign_pct_float_classifier": 0.5033557046979866,
+   "misassign_pct_q15_discriminator": 0.5033557046979866
+  }
+ ],
+ "all_pass": true
+}

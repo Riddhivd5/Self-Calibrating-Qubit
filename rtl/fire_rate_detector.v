@@ -15,16 +15,20 @@
 //                          including the 1e-4 floor on the standard deviation)
 //   3. every window     -> win_valid pulse with win_count; once armed,
 //                          alarm = (win_count >= T)
-// Windows that end while the search is running are reported with armed = 0.
-// The search takes at most 4 + 4 * (log2(nmax + 1) + 1) clocks (about 100
-// for nmax < 2^24), so it finishes before the next window when
-// cfg_win_beats > 128.
 //
-// Pipeline on the data path: register beat -> popcount -> accumulate.
-// The threshold arithmetic runs once per calibration, one wide multiply per
-// clock (sequential, not on the per-beat path).
+// No DSP multiplier is used. All wide products (squares and the 1e8 scaling)
+// share ONE bit-serial shift-and-add multiplier, which only runs while the
+// reference is recorded and the threshold is searched. The per-beat path is
+// a popcount and an adder.
+//
+// Timing rules:
+//   * cfg_win_beats > 128 (a reference window is squared before the next ends)
+//   * cfg_win_beats * LANES + 1 must fit in CNT_W bits
+//   * the search takes under 2000 clocks (CNT_W = 24); `searching` is high
+//     meanwhile. Windows that end during the search are reported unarmed.
 // ============================================================================
 
+(* use_dsp = "no" *)
 module fire_rate_detector #(
     parameter LANES  = 24,          // detection-event bits per beat
     parameter CNT_W  = 24,          // window count width; must hold cfg_win_beats * LANES + 1
@@ -44,7 +48,8 @@ module fire_rate_detector #(
     output reg                  armed,          // threshold valid for this window
     output reg                  alarm,          // armed && win_count >= threshold
     output reg  [CNT_W:0]       threshold,      // T (nmax + 1 means "never")
-    output reg                  ref_done        // reference recorded and threshold computed
+    output reg                  ref_done,       // reference recorded and threshold computed
+    output wire                 searching       // threshold calculation in progress
 );
 
     localparam K   = 6;
@@ -56,6 +61,8 @@ module fire_rate_detector #(
     localparam AW  = SQW + 32;                   // 9 * max(1e8 * V, S1^2), and 1e8 * e^2
     localparam EW  = CNT_W + 5;                  // e = 6*mid - S1, signed
     localparam RW  = CNT_W + 10;                 // 60*mid and 13*S1 for the rise test
+    localparam MPW = 32;                         // serial multiplier operand (>= S1W, EW and 27 bits for 1e8)
+    localparam [MPW-1:0] SCALE_1E8 = 100000000;
 
     // ------------------------------------------------------------------ popcount
     function [PCW-1:0] popcount;
@@ -79,6 +86,18 @@ module fire_rate_detector #(
             pc_s2   <= popcount(bits_s1); v_s2 <= v_s1;
         end
     end
+
+    // x * LANES as shifts and adds (LANES is a constant), so no DSP is inferred
+    function [CNT_W:0] times_lanes;
+        input [BEAT_W-1:0] x;
+        integer j;
+        reg [CNT_W:0] w;
+        begin
+            w = x;
+            times_lanes = 0;
+            for (j = 0; j < 31; j = j + 1) if ((LANES >> j) & 1) times_lanes = times_lanes + (w << j);
+        end
+    endfunction
 
     // ------------------------------------------------------------------ window accumulator
     reg [CNT_W-1:0]  acc;
@@ -106,50 +125,77 @@ module fire_rate_detector #(
     end
 
     // ------------------------------------------------------------------ reference and threshold search
-    localparam S_IDLE = 4'd0, S_REF = 4'd1, S_A0 = 4'd2, S_A1 = 4'd3, S_A2 = 4'd4, S_A3 = 4'd5,
-               S_LOOP = 4'd6, S_P1 = 4'd7, S_P2 = 4'd8, S_P3 = 4'd9, S_RUN = 4'd10;
+    localparam S_IDLE = 4'd0, S_REF = 4'd1, S_REFSQ = 4'd2, S_SQ = 4'd3, S_V = 4'd4, S_VGO = 4'd5, S_AV = 4'd6,
+               S_MAX = 4'd7, S_A = 4'd8, S_LOOP = 4'd9, S_P1 = 4'd10, S_P2 = 4'd11, S_E2 = 4'd12, S_E2S = 4'd13,
+               S_RUN = 4'd14;
 
     reg [3:0]           st;
     reg [2:0]           k;
     reg [S1W-1:0]       s1;
     reg [S2W-1:0]       s2;
     reg [SQW-1:0]       sq, v;
-    reg [AW-1:0]        av, a;
+    reg [AW-1:0]        av, mx, a;
     reg signed [EW-1:0] e;
-    reg [2*EW-1:0]      e2;
     reg                 rise_ok;
     reg [CNT_W:0]       lo, hi, mid;
     reg [CNT_W:0]       nmax1;                    // nmax + 1
 
-    wire [2*CNT_W-1:0]  n_sq   = win_n * win_n;
-    wire [S1W:0]        mid6   = mid * K;
-    wire signed [EW-1:0] e_w   = $signed({{(EW-S1W-1){1'b0}}, mid6}) - $signed({{(EW-S1W){1'b0}}, s1});
-    wire [RW-1:0]       rise_l = mid * (10 * K);
-    wire [RW-1:0]       rise_r = s1 * 13;
-    wire [AW-1:0]       e2s    = e2 * 100000000;
+    // one shared bit-serial multiplier: prod = mc * mp, one multiplier bit per clock, stops when no bits remain
+    reg [AW-1:0]        mc, prod;
+    reg [MPW-1:0]       mp;
+    wire                mdone = (mp == 0);
+
+    // constant factors written as shifts and adds (K = 6)
+    wire [EW-1:0]       mid_x   = mid;
+    wire [EW-1:0]       mid6    = (mid_x << 2) + (mid_x << 1);
+    wire signed [EW-1:0] e_w    = $signed(mid6) - $signed({{(EW-S1W){1'b0}}, s1});
+    wire [RW-1:0]       mid_r   = mid;
+    wire [RW-1:0]       s1_r    = s1;
+    wire [RW-1:0]       rise_l  = (mid_r << 6) - (mid_r << 2);                      // 60 * mid
+    wire [RW-1:0]       rise_r  = (s1_r << 3) + (s1_r << 2) + s1_r;                 // 13 * S1
+    wire [SQW-1:0]      s2_x    = s2;
+    wire [SQW-1:0]      s2_6    = (s2_x << 2) + (s2_x << 1);
+
+    assign searching = (st != S_IDLE) && (st != S_REF) && (st != S_REFSQ) && (st != S_RUN);
 
     always @(posedge clk) begin
         if (!rst_n) begin
-            st <= S_IDLE; k <= 0; s1 <= 0; s2 <= 0; sq <= 0; av <= 0; a <= 0; v <= 0; e <= 0; e2 <= 0;
+            st <= S_IDLE; k <= 0; s1 <= 0; s2 <= 0; sq <= 0; v <= 0; av <= 0; mx <= 0; a <= 0; e <= 0;
             rise_ok <= 1'b0; lo <= 0; hi <= 0; mid <= 0; nmax1 <= 0; threshold <= 0; ref_done <= 1'b0;
+            mc <= 0; mp <= 0; prod <= 0;
         end else if (start) begin
-            st <= S_REF; k <= 0; s1 <= 0; s2 <= 0; ref_done <= 1'b0;
-            nmax1 <= cfg_win_beats * LANES + 1;
+            st <= S_REF; k <= 0; s1 <= 0; s2 <= 0; ref_done <= 1'b0; mp <= 0;
+            nmax1 <= times_lanes(cfg_win_beats) + 1'b1;
         end else begin
+            if (!mdone) begin                                   // the multiplier steps whenever it has work
+                if (mp[0]) prod <= prod + mc;
+                mc <= mc << 1;
+                mp <= mp >> 1;
+            end
             case (st)
                 S_REF: if (win_done) begin
                     s1 <= s1 + win_n;
-                    s2 <= s2 + n_sq;
-                    k  <= k + 1'b1;
-                    if (k == K - 1) st <= S_A0;
+                    mc <= win_n; mp <= win_n; prod <= 0;        // win_n^2
+                    st <= S_REFSQ;
                 end
-                S_A0: begin sq <= s1 * s1; st <= S_A1; end
-                S_A1: begin v <= K * s2 - sq; st <= S_A2; end                       // K^2 * variance, >= 0
-                S_A2: begin av <= v * 100000000; st <= S_A3; end                     // 1e8 * V
-                S_A3: begin a <= 9 * ((av > sq) ? av : sq); lo <= 0; hi <= nmax1; st <= S_LOOP; end
+                S_REFSQ: if (mdone) begin
+                    s2 <= s2 + prod[S2W-1:0];
+                    k  <= k + 1'b1;
+                    if (k == K - 1) begin
+                        mc <= s1; mp <= s1; prod <= 0;          // S1^2
+                        st <= S_SQ;
+                    end else
+                        st <= S_REF;
+                end
+                S_SQ:  if (mdone) begin sq <= prod[SQW-1:0]; st <= S_V; end
+                S_V:   begin v <= s2_6 - sq; st <= S_VGO; end                       // K^2 * variance, >= 0
+                S_VGO: begin mc <= v; mp <= SCALE_1E8; prod <= 0; st <= S_AV; end    // 1e8 * V
+                S_AV:  if (mdone) begin av <= prod; st <= S_MAX; end
+                S_MAX: begin mx <= (av > sq) ? av : sq; st <= S_A; end
+                S_A:   begin a <= (mx << 3) + mx; lo <= 0; hi <= nmax1; st <= S_LOOP; end   // 9 * max
                 S_LOOP: begin
                     if (lo < hi) begin
-                        mid <= (lo + hi) >> 1;
+                        mid <= ({1'b0, lo} + {1'b0, hi}) >> 1;
                         st  <= S_P1;
                     end else begin
                         threshold <= lo; ref_done <= 1'b1; st <= S_RUN;
@@ -160,10 +206,18 @@ module fire_rate_detector #(
                     rise_ok <= rise_l > rise_r;
                     st      <= S_P2;
                 end
-                S_P2: begin e2 <= e * e; st <= S_P3; end
-                S_P3: begin
-                    if ((e > 0) && (e2s > a) && rise_ok) hi <= mid;
-                    else                                             lo <= mid + 1'b1;
+                S_P2: begin
+                    if ((e > 0) && rise_ok) begin
+                        mc <= e[EW-2:0]; mp <= e[EW-2:0]; prod <= 0;                 // e^2 (e > 0 here)
+                        st <= S_E2;
+                    end else begin
+                        lo <= mid + 1'b1; st <= S_LOOP;
+                    end
+                end
+                S_E2:  if (mdone) begin mc <= prod; mp <= SCALE_1E8; prod <= 0; st <= S_E2S; end
+                S_E2S: if (mdone) begin
+                    if (prod > a) hi <= mid;
+                    else          lo <= mid + 1'b1;
                     st <= S_LOOP;
                 end
                 default: ;                                                           // S_IDLE, S_RUN
