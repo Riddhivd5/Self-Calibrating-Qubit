@@ -20,6 +20,7 @@
 //
 // status: 0 overflow, 1 configured, 2 reference done, 3 last window armed,
 //         4 last window alarmed, 5 gated, 6 point overrun, 7 command timed out
+// The host measures the clock rate from the timestamp in the record (100 MHz, or 50 MHz when built with USE_MMCM = 1).
 // A command left incomplete for TIMEOUT clocks is dropped (re-send 'C' and 'S'
 // afterwards). Push button 0 resets the design.
 //
@@ -32,7 +33,8 @@
 module board_top #(
     parameter CLKS_PER_BIT = 100,                 // 100 MHz / 1 Mbaud
     parameter TIMEOUT      = 50000000,            // 0.5 s
-    parameter LUT_FILE     = "sigmoid_lut.mem"
+    parameter LUT_FILE     = "sigmoid_lut.mem",
+    parameter USE_MMCM     = 0                    // 1: run the design at 50 MHz from an MMCM (then CLKS_PER_BIT = 50)
 )(
     input  wire       CLK100MHZ,
     input  wire [0:0] btn,
@@ -40,15 +42,30 @@ module board_top #(
     output wire       uart_rxd_out,               // FPGA -> host
     output wire [3:0] led
 );
-    wire clk = CLK100MHZ;
+    wire clk, locked;
+    generate
+        if (USE_MMCM) begin : g_mmcm                    // 100 MHz in, VCO 1000 MHz, 50 MHz out
+            wire fb, clk50;
+            MMCME2_BASE #(.CLKIN1_PERIOD(10.0), .CLKFBOUT_MULT_F(10.0), .DIVCLK_DIVIDE(1), .CLKOUT0_DIVIDE_F(20.0))
+                u_mmcm (.CLKIN1(CLK100MHZ), .CLKFBIN(fb), .CLKFBOUT(fb), .CLKOUT0(clk50), .LOCKED(locked), .PWRDWN(1'b0), .RST(1'b0),
+                        .CLKOUT0B(), .CLKOUT1(), .CLKOUT1B(), .CLKOUT2(), .CLKOUT2B(), .CLKOUT3(), .CLKOUT3B(), .CLKOUT4(),
+                        .CLKOUT5(), .CLKOUT6(), .CLKFBOUTB());
+            BUFG u_bufg (.I(clk50), .O(clk));
+        end else begin : g_direct
+            assign clk = CLK100MHZ;
+            assign locked = 1'b1;
+        end
+    endgenerate
 
-    // ---------------------------------------------------------------- reset: power-on and button
+    // ---------------------------------------------------------------- reset: power-on, clock lock and button
     reg [4:0] por = 0;
-    (* ASYNC_REG = "TRUE" *) reg b0 = 1'b0, b1 = 1'b0;
+    (* ASYNC_REG = "TRUE" *) reg b0 = 1'b0, b1 = 1'b0, l0 = 1'b0, l1 = 1'b0;
     reg rst_n = 1'b0;
     always @(posedge clk) begin
         b0 <= btn[0]; b1 <= b0;
-        if (!por[4]) por <= por + 1'b1;
+        l0 <= locked; l1 <= l0;
+        if (!l1) por <= 0;
+        else if (!por[4]) por <= por + 1'b1;
         rst_n <= por[4] && !b1;
     end
 

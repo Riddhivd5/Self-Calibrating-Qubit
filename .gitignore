@@ -19,3 +19,10 @@ logs/
 *.token
 fire_table.npy
 .DS_Store
+
+build/
+.Xil/
+vivado*.jou
+vivado*.log
+vivado*.str
+usage_statistics_webtalk.*

@@ -10,10 +10,12 @@ Paper: "Toward Self-Calibrating Qubit Readout: Syndrome-Guided Drift Adaptation 
 
 Done: real IBM readout data (149 snapshots), drift generator fitted to it, LER damage under simulated and replayed real drift,
 syndrome drift monitor, readout-vs-physical attribution, label-free boundary update, closed-loop LER comparison, RTL validation
-of the baseline discriminator.
+of the baseline discriminator. RTL of the drift monitor (no DSP multipliers), of the label-free boundary re-centring and of an
+Arty A7-100T top level with a UART link, each bit-exact with its model in RTL simulation, and a host program for
+board-in-the-loop runs (`board_host.py`, see `BOARD.md`).
 
-Not done: adaptation in RTL (a drift-monitor RTL v0 exists, validated in simulation only), Vivado synthesis and resource cost of monitor and adaptation, hardware syndromes, board-in-the-loop closed loop, twelve-week
-dataset. All QEC results are Stim simulations; the monitor and adaptation are software models.
+Not done: Vivado synthesis, timing and resource figures (only Yosys estimates so far), runs on the board, attribution in RTL,
+hardware syndromes, twelve-week dataset. All QEC results are Stim simulations.
 
 ## Layout
 
@@ -28,7 +30,8 @@ dataset. All QEC results are Stim simulations; the monitor and adaptation are so
 | `adaptive_boundary.py` | Shared `classify` and `misassign` |
 | `adaptive_boundary_v5.py` | Current controller: fire-rate alarm and EM boundary update. `adaptive_boundary_v5.csv` holds the tuned step sizes that `ler_comparison.py` reads |
 | `SPEC.md` | Exact detection statistic, update rule and safeguards |
-| `rtl/` | Baseline discriminator (`discriminator.v`, Q1.15) with its bit-exact model and validation; drift monitor v0 (`fire_rate_detector.v`, bit-exact model `detector_model.py`; simulation only, not yet synthesised); bit-exact model of the boundary update (`recentre_model.py`; its RTL is not written yet) |
+| `rtl/` | Baseline discriminator (`discriminator.v`, Q1.15); drift monitor (`fire_rate_detector.v`, model `detector_model.py`); label-free boundary re-centring (`recentre.v`, model `recentre_model.py`, table `sigmoid_lut.mem`); board top level with UART (`board_top.v`, `uart.v`, pins `board_top.xdc`, protocol and model `board_model.py`); Vivado scripts `build.tcl` and `program.tcl`; a testbench and a `validate_*.py` script for each block |
+| `board_host.py`, `BOARD.md` | Host program for the board (find, check against the model, closed loop) and the steps to build, program and run on the Arty A7-100T |
 | `tests/` | Generator tests (`python -m pytest tests`) |
 | `results/` | Outputs of the scripts below; each folder holds the summary the paper quotes |
 
@@ -50,7 +53,9 @@ Run everything from the repo root.
 | Drift monitor: false alarms, detection of 0.25-0.35 sigma | `detector_scoring.py` | `results/detector_scoring/` |
 | Attribution AUC 0.90; >= 0.997 vs gate/data/T1/dephasing; reset errors | `attribution_heldout.py` | `results/attribution_heldout/` |
 | RTL vs bit-exact model, 0 mismatches | `rtl/validate_discriminator.py` (needs Icarus Verilog) | `results/rtl_validation/` |
-| Drift monitor RTL v0 vs bit-exact model (not in the HiPC paper) | `rtl/validate_detector.py` (needs Icarus Verilog) | `results/detector_rtl_validation/` |
+| Drift monitor RTL vs bit-exact model (not in the HiPC paper) | `rtl/validate_detector.py` (needs Icarus Verilog) | `results/detector_rtl_v1_validation/` (current RTL, no DSP multipliers); `results/detector_rtl_validation/` (earlier v0) |
+| Re-centring RTL vs bit-exact model, incl. all 149 snapshots (not in the HiPC paper) | `rtl/validate_recentre_rtl.py` (needs Icarus Verilog) | `results/recentre_rtl_validation/` |
+| Whole board design through its serial pins vs model, incl. a closed loop (not in the HiPC paper) | `rtl/validate_board.py` (needs Icarus Verilog) | `results/board_rtl_validation/` |
 | Fixed-point boundary update vs float EM step (not in the HiPC paper) | `rtl/validate_recentre.py` | `results/recentre_model_check/` |
 | Attribution ROC figure (single column) | `attribution_heldout.py --roc-points`, then `roc_figure.py results/attribution_heldout` | `results/attribution_heldout/roc_figure_w250.pdf` |
 | Label-free per-sample SGD vs batch EM (mechanism b, software model, misassignment only) | `sgd_boundary.py` | `results/sgd_boundary/` |
@@ -76,7 +81,7 @@ These runs take a long time; `ler_comparison.py` refuses to overwrite an existin
 ## Requirements
 
 Python 3 with numpy, scipy, matplotlib, scikit-learn, stim and pymatching (the generator package alone needs only numpy). The notebook needs Jupyter. Data collection also needs qiskit and
-qiskit-ibm-runtime with an IBM Quantum account. RTL validation needs Icarus Verilog (`iverilog`, `vvp`) on PATH.
+qiskit-ibm-runtime with an IBM Quantum account. RTL validation needs Icarus Verilog (`iverilog`, `vvp`) on PATH. The board needs Vivado and pyserial (`BOARD.md`).
 
 ## Branches
 
