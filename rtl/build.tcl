@@ -11,20 +11,20 @@ set out  [file join $root build [expr {$slow ? "board_50mhz" : "board_100mhz"}]]
 file mkdir $out
 cd $rtl                                ;# sigmoid_lut.mem is read from here by $readmemh
 
-read_verilog {board_top.v uart.v recentre.v fire_rate_detector.v discriminator.v}
+read_verilog {board_top.v uart.v recentre.v fire_rate_detector.v discriminator.v attribution.v}
 read_mem sigmoid_lut.mem
 read_xdc board_top.xdc
 
 if {$slow} {
-    synth_design -top board_top -part xc7a100tcsg324-1 -generic USE_MMCM=1 -generic CLKS_PER_BIT=50 -generic TIMEOUT=25000000
+    synth_design -top board_top -part xc7a100tcsg324-1 -include_dirs $rtl -generic USE_MMCM=1 -generic CLKS_PER_BIT=50 -generic TIMEOUT=25000000
 } else {
-    synth_design -top board_top -part xc7a100tcsg324-1
+    synth_design -top board_top -part xc7a100tcsg324-1 -include_dirs $rtl
 }
 
-# the sigmoid table must have been loaded: one block RAM with non-zero contents
-set rams [get_cells -hierarchical -filter {REF_NAME =~ RAMB*}]
+# the sigmoid table must have been loaded: a block RAM in the re-centring block with non-zero contents
+set rams [get_cells -hierarchical -filter {REF_NAME =~ RAMB* && NAME =~ *u_rc*}]
 if {[llength $rams] != 1} {
-    puts "BUILD ERROR: expected 1 block RAM (sigmoid table), found [llength $rams]"
+    puts "BUILD ERROR: expected 1 block RAM (sigmoid table) in u_rc, found [llength $rams]"
     exit 1
 }
 set init [get_property INIT_00 [lindex $rams 0]]
@@ -56,7 +56,7 @@ set lines [list \
     "part xc7a100tcsg324-1, design clock [expr {$slow ? 50 : 100}] MHz, Vivado [version -short]" \
     "worst setup slack (WNS) $wns ns, worst hold slack (WHS) $whs ns, timing met: [expr {$met ? "yes" : "NO"}]" \
     "Slice LUTs [used $u {Slice LUTs\*?}] of 63400, Slice Registers [used $u {Slice Registers}] of 126800, DSPs [used $u DSPs] of 240, Block RAM tiles [used $u {Block RAM Tile}] of 135" \
-    "per-block numbers: utilization_hierarchical.txt (u_det = drift monitor, u_rc = re-centring, u_disc = classifier)"]
+    "per-block numbers: utilization_hierarchical.txt (u_det = drift monitor, u_rc = re-centring, u_attr = attribution, u_disc = classifier)"]
 set fh [open [file join $out summary.txt] w]
 foreach l $lines { puts $fh $l; puts "RESULT $l" }
 close $fh

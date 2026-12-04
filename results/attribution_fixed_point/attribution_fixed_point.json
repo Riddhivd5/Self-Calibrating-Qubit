@@ -1,0 +1,29 @@
+{
+ "results": {
+  "all held-out conditions": {
+   "n_readout": 1800,
+   "n_physical": 3600,
+   "auc_float": 0.8978555555555555,
+   "auc_int": 0.8978560185185186,
+   "acc_float": 0.882962962962963,
+   "acc_int": 0.882962962962963,
+   "decision_agreement": 1.0
+  },
+  "without the reset-error kind": {
+   "n_readout": 1800,
+   "n_physical": 3000,
+   "auc_float": 1.0,
+   "auc_int": 1.0,
+   "acc_float": 0.9933333333333333,
+   "acc_int": 0.9933333333333333,
+   "decision_agreement": 1.0
+  }
+ },
+ "feature_errors": {
+  "fire_max_abs": 2.7755575615628914e-17,
+  "tcorr_max_abs": 1.3877787807814457e-17,
+  "asym_max_rel": 0.0008844695207818793
+ },
+ "cmd": "rtl/validate_attribution_model.py --out-dir results/attribution_fixed_point --force",
+ "seconds": 34
+}

@@ -33,7 +33,17 @@ from adaptive_boundary_v5 import make_data
 from drift_framework import build_circuit
 from iq_fixedpoint import quantize
 
-SOURCES = ["board_top.v", "uart.v", "recentre.v", "fire_rate_detector.v", "discriminator.v", "board_top_tb.v"]
+SOURCES = ["board_top.v", "uart.v", "recentre.v", "fire_rate_detector.v", "discriminator.v", "attribution.v", "board_top_tb.v"]
+ATTR_CFG = os.path.join(os.path.dirname(HERE), "results", "attribution_fixed_point", "attribution_config.json")
+
+
+def attr_config(shots):
+    """Trained attribution configuration, integer coefficients for windows of `shots` shots."""
+    import attribution_model as am
+    c = json.load(open(ATTR_CFG))
+    f = c["float_classifier"]
+    coef, _ = am.quantize_classifier(f["w"], f["b"], f["mean"], f["scale"], shots, c["s"])
+    return c["M"], coef
 
 
 class Session:
@@ -56,7 +66,7 @@ def run(name, s, tmp, clks=20, host_ns=200):
     t0 = time.time()
     sim = os.path.join(tmp, f"sim_{clks}_{host_ns}.vvp")
     subprocess.run(["iverilog", "-g2005", "-o", sim, f"-Pboard_top_tb.CLKS_PER_BIT={clks}", f"-Pboard_top_tb.HOST_BIT_NS={host_ns}",
-                    f"-Pboard_top_tb.TIMEOUT={200 * clks}", *[os.path.join(HERE, f) for f in SOURCES]], check=True)
+                    f"-Pboard_top_tb.TIMEOUT={200 * clks}", "-I", HERE, *[os.path.join(HERE, f) for f in SOURCES]], check=True)
     with open(os.path.join(tmp, "stimulus.txt"), "w") as fh:
         for msg, reply, idle, _ in s.cmds:
             idle = max(idle, 300 * clks) if not reply else idle
@@ -107,7 +117,10 @@ def loop_session(mode, steps=15, shots=30, n_cls=240, n_upd=240, seed=200):
     rng = np.random.default_rng(seed)
     beats = shots * 120 // bm.LANES
     s = Session()
-    s.do(bm.cmd_ping()); s.do(config(f0, f1)); s.do(bm.cmd_det_start(beats)); s.do(bm.cmd_read())
+    s.do(bm.cmd_ping())
+    for c in bm.attr_config_cmds(*attr_config(shots), shots):      # attribution over the same windows as the monitor
+        s.do(c)
+    s.do(config(f0, f1)); s.do(bm.cmd_det_start(beats)); s.do(bm.cmd_read())
     log = []
 
     def window(step):
@@ -153,6 +166,12 @@ def protocol_session(rng):
     for n in (1, 18, 1, 19, 1, 40, 45, 3):                      # batches of 20 split across and inside commands
         s.do(bm.cmd_update(rnd(n) // 2, rnd(n) // 4)); s.do(bm.cmd_read())
     # monitor: reference, then windows around the threshold, delivered in uneven pieces; gated eta follows the alarm
+    # attribution: random configuration (signs, extreme values), windows of 26 shots = one monitor window of 130 beats
+    M = rng.integers(0, 4096, 24)
+    coef = (int(rng.integers(-(1 << 62), 1 << 62)) >> 20, *(int(rng.integers(-(1 << 31), 1 << 31)) for _ in range(3)))
+    for c in bm.attr_config_cmds(M, coef, 26):
+        s.do(c)
+    s.do(bm.cmd_attr(29, 5)); s.do(bm.cmd_read())                # illegal address
     s.do(good(20, True)); s.do(bm.cmd_det_start(130))
     words = lambda dens, n: bm.pack_events((rng.random(n * 24) < dens).astype(np.uint8))
     for _ in range(6):
@@ -163,6 +182,7 @@ def protocol_session(rng):
             s.do(bm.cmd_det_data(part))
         s.do(bm.cmd_read())
         s.do(bm.cmd_update(rnd(20) // 2, rnd(20) // 4)); s.do(bm.cmd_read())
+    s.do(bm.cmd_attr(28, 7))                                    # attribution windows of 7 shots: not aligned with the monitor's
     s.do(bm.cmd_det_start(129)); s.do(bm.cmd_read())            # new reference clears the alarm
     s.do(bm.cmd_det_data(words(0.3, 129))); s.do(bm.cmd_update(rnd(20), rnd(20))); s.do(bm.cmd_read())
     # overflow of the logit coefficients, then recovery

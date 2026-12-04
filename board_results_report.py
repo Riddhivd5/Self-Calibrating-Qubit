@@ -27,6 +27,10 @@ def load(d):
     return rows, cfg, arms
 
 
+def scen(cfg):
+    return cfg["args"]["scenario"], int(cfg["args"].get("seed_index", 0)), int(cfg["args"].get("win") or 1500)
+
+
 def arm_stats(rows, arm):
     x = [r for r in rows if r["arm"] == arm]
     k, n = sum(int(r["errors"]) for r in x), sum(int(r["shots"]) for r in x)
@@ -67,55 +71,78 @@ def main():
 
     L += ["## Logical error rate per scenario", "",
           "Software = `ler_comparison.run` on the same scenario, seed and Stim outcomes (frozen, periodic_24h, em_pi_fast_lag, "
-          "gated_v5_lag). Alarms = windows in which the board's monitor alarmed.", "",
-          "| scenario | arm | errors / shots | board LER (%) [95% CI] | software LER (%) | alarms |", "|---|---|---|---|---|---|"]
-    for name in [n for n in ORDER if n in runs]:
+          "gated_v5_lag). Seed = `--seed-index` (seed 200 + index). Alarms = windows in which the board's monitor alarmed.", "",
+          "| scenario | seed | arm | errors / shots | board LER (%) [95% CI] | software LER (%) | alarms |", "|---|---|---|---|---|---|---|"]
+    by = {scen(c): n for n, (r, c, a) in runs.items() if scen(c)[2] == 1500 and not n.endswith("_short2")}
+    for key in sorted(by, key=lambda k: (ORDER.index(k[0]) if k[0] in ORDER else 99, k[1])):
+        name = by[key]
         rows, cfg, arms = runs[name]
         for arm in arms:
             s = arm_stats(rows, arm)
             lo, hi = wilson(s["k"], s["n"])
             sw = f"{pct(s['sw'], s['n']):.3f}" if s["sw"] is not None else "-"
-            L.append(f"| {name} | {arm} | {s['k']} / {s['n']} | {pct(s['k'], s['n']):.3f} [{100 * lo:.3f}, {100 * hi:.3f}] | {sw} | "
+            L.append(f"| {key[0]} | {key[1]} | {arm} | {s['k']} / {s['n']} | {pct(s['k'], s['n']):.3f} [{100 * lo:.3f}, {100 * hi:.3f}] | {sw} | "
                      f"{len(s['alarms'])} / {s['steps']} |")
     L.append("")
 
-    if "quiet_q1" in runs:
-        q = arm_stats(runs["quiet_q1"][0], "frozen")
+    seeds = sorted({k[1] for k in by if k[0] == "quiet_q1"})
+    if seeds:
         L += ["## Recovery of the drift-induced LER increase", "",
-              f"Recovery = (frozen - arm) / (frozen - healthy), with healthy = quiet_q1 frozen ({q['k']} / {q['n']} = "
-              f"{pct(q['k'], q['n']):.3f}%: the same generator, seed and Stim outcomes without drift). Point estimates.", "",
-              "| scenario | frozen LER (%) | arm | arm LER (%) | recovery |", "|---|---|---|---|---|"]
+              "Recovery = (frozen - arm) / (frozen - healthy), with healthy = quiet_q1 frozen of the same seed (the same generator and "
+              "Stim outcomes without drift). Point estimates per seed; the last rows pool the errors of all seeds.", "",
+              "| scenario | seed | healthy LER (%) | frozen LER (%) | arm | arm LER (%) | recovery |", "|---|---|---|---|---|---|---|"]
         for name in ("step_q1", "slow_q1"):
-            if name not in runs:
-                continue
-            rows = runs[name][0]
-            f = arm_stats(rows, "frozen")
-            for arm in ("periodic_24h", "fast", "gated"):
-                s = arm_stats(rows, arm)
-                rec = (f["k"] - s["k"]) / (f["k"] - q["k"])
-                L.append(f"| {name} | {pct(f['k'], f['n']):.3f} | {arm} | {pct(s['k'], s['n']):.3f} | {100 * rec:.1f}% |")
+            tot = {}
+            for sd in seeds:
+                if (name, sd, 1500) not in by:
+                    continue
+                q = arm_stats(runs[by[("quiet_q1", sd, 1500)]][0], "frozen")
+                rows = runs[by[(name, sd, 1500)]][0]
+                f = arm_stats(rows, "frozen")
+                for arm in ("periodic_24h", "fast", "gated"):
+                    s = arm_stats(rows, arm)
+                    rec = (f["k"] - s["k"]) / (f["k"] - q["k"])
+                    t = tot.setdefault(arm, [0, 0, 0, 0])
+                    t[0] += q["k"]; t[1] += f["k"]; t[2] += s["k"]; t[3] += s["n"]
+                    L.append(f"| {name} | {sd} | {pct(q['k'], q['n']):.3f} | {pct(f['k'], f['n']):.3f} | {arm} | {pct(s['k'], s['n']):.3f} | "
+                             f"{100 * rec:.1f}% |")
+            for arm, (qk, fk, sk, n) in tot.items():
+                L.append(f"| {name} | all ({len(seeds)}) | {pct(qk, n):.3f} | {pct(fk, n):.3f} | {arm} | {pct(sk, n):.3f} | "
+                         f"**{100 * (fk - sk) / (fk - qk):.1f}%** |")
         L.append("")
 
-    lat = [(n, runs[n]) for n in ("step_q1", "step_q1_win250", "step_q1_win50") if n in runs]
+    lat = sorted(((n, runs[n]) for n, (r, c, a) in runs.items() if scen(c)[0] == "step_q1"), key=lambda x: (-scen(x[1][1])[2], scen(x[1][1])[1]))
     if lat:
         L += ["## Detection latency of the step drift (frozen boundary)", "",
               "The step is applied at t = 56 h (step 14). One monitor window is measured per step, so the latency is given in windows "
               "after the onset and in QEC rounds of one window.", "",
-              "| run | shots per window | QEC rounds per window | first alarmed step | alarms before the onset | detected in the first window after the onset |",
-              "|---|---|---|---|---|---|"]
+              "| run | seed | shots per window | QEC rounds per window | first alarmed step | alarms before the onset | detected in the first window after the onset |",
+              "|---|---|---|---|---|---|---|"]
         for n, (rows, cfg, arms) in lat:
             s = arm_stats(rows, "frozen")
             onset = next(i for i, t in enumerate(s["t"]) if t >= 56.0)
             win = cfg["args"].get("win") or 1500
             first = s["alarms"][0] if s["alarms"] else None
             before = sum(1 for i in s["alarms"] if i < onset)
-            L.append(f"| {n} | {win} | {win * ROUNDS_PER_SHOT} | {first} | {before} | {'yes' if first == onset else 'no'} |")
+            L.append(f"| {n} | {scen(cfg)[1]} | {win} | {win * ROUNDS_PER_SHOT} | {first} | {before} | {'yes' if first == onset else 'no'} |")
         L.append("")
+    blocks = os.path.join(os.path.dirname(a.dir), "board_vivado", "blocks", "blocks_summary.txt")
+    if os.path.exists(blocks):
+        txt = open(blocks).read().strip().split("\n")
+        L += ["## Resources and latency per block (Vivado, out of context, placed and routed)", "", txt[0], "",
+              "| " + txt[1] + " |", "|" + "---|" * len(txt[1].split("|"))] + ["| " + t + " |" for t in txt[2:]] + [""]
+    att = os.path.join(os.path.dirname(a.dir), "board_attribution", "attribution_board.md")
+    if os.path.exists(att):
+        body = open(att).read().split("\n", 2)[2]
+        L += ["## Readout-vs-physical attribution on the board", "", "From `results/board_attribution/attribution_board.md`:", body.strip(), ""]
     L += ["## Notes", "",
           "- A first short run (real_q1, 10 steps) on the earlier bitstream gave 4 mismatches: the board answered the sixth reference "
           "window before the monitor had finished squaring its count, so the 'reference done' status bit read 0. `rtl/board_top.v` now "
           "waits for the monitor's `busy` output; all runs here are on the corrected bitstream (the short run was repeated as "
           "real_q1_short2).",
+          "- The closed-loop runs here used the bitstream before the attribution block was added; the classifier, monitor and "
+          "re-centring logic are unchanged in the final bitstream, which passed the hardware check (`results/board_check/`) and ran the "
+          "attribution test (`results/board_attribution/`). `results/board_vivado/` holds the reports of the final bitstream.",
           "- Vivado reports of this bitstream: `results/board_vivado/` (host name removed).",
           "- The laptop ran the code from a ZIP download, so `git_commit` in run_config.json is empty."]
     out = os.path.join(a.dir, "README.md")

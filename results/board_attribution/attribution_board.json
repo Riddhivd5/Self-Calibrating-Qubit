@@ -1,0 +1,45 @@
+{
+ "args": {
+  "cmd": "attribution",
+  "port": null,
+  "sim": false,
+  "out_dir": "results\\board_attribution",
+  "win": 1500,
+  "n_win": 20,
+  "levels": [
+   0.3,
+   0.6,
+   1.5,
+   2.5
+  ],
+  "force": true
+ },
+ "port": "COM11",
+ "clock_mhz": 100.0,
+ "results": {
+  "all kinds": {
+   "auc_board": 0.8975868055555556,
+   "auc_float": 0.8967230902777779,
+   "acc_board": 0.8861111111111111,
+   "acc_float": 0.8861111111111111,
+   "agreement": 1.0,
+   "n_readout": 240,
+   "n_physical": 480
+  },
+  "without the reset-error kind": {
+   "auc_board": 1.0,
+   "auc_float": 1.0,
+   "acc_board": 0.996875,
+   "acc_float": 0.996875,
+   "agreement": 1.0,
+   "n_readout": 240,
+   "n_physical": 400
+  }
+ },
+ "commands": 1472,
+ "model_mismatches": 0,
+ "time": "2026-12-05 01:40:32",
+ "cmd": "board_host.py attribution --out-dir results\\board_attribution --force",
+ "host": "Windows-11-10.0.26200-SP0",
+ "python": "3.14.10"
+}

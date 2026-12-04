@@ -1,33 +1,33 @@
 {
  "port": "COM11",
  "sim": false,
- "clock_mhz": 100.016,
+ "clock_mhz": 100.014,
  "host": "Windows-11-10.0.26200-SP0",
  "python": "3.14.10",
- "time": "2026-12-04 22:35:36",
+ "time": "2026-12-05 01:27:49",
  "git_commit": "",
  "cmd": "board_host.py check --out-dir results\\board_check",
  "tests": [
   {
    "test": "protocol",
-   "commands": 118,
-   "bytes_sent": 10576,
-   "reply_bytes": 1640,
+   "commands": 150,
+   "bytes_sent": 10887,
+   "reply_bytes": 2650,
    "wrong_replies": 0,
    "unexpected_bytes": 0,
    "first_problems": [],
-   "seconds": 5.0,
+   "seconds": 5.5,
    "pass": true
   },
   {
    "test": "loop-gated",
-   "commands": 76,
-   "bytes_sent": 44250,
-   "reply_bytes": 1373,
+   "commands": 105,
+   "bytes_sent": 44540,
+   "reply_bytes": 1818,
    "wrong_replies": 0,
    "unexpected_bytes": 0,
    "first_problems": [],
-   "seconds": 1.2,
+   "seconds": 1.7,
    "pass": true
   }
  ],

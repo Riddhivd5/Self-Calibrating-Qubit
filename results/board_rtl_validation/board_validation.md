@@ -4,13 +4,13 @@ RTL simulation with Icarus Verilog version 12.0 (stable) (), driven only through
 
 | test | clocks per bit / host bit (ns) | commands | bytes sent | reply bytes | wrong replies | framing errors | result |
 |---|---|---|---|---|---|---|---|
-| protocol | 20 / 200 | 118 | 10,576 | 1,640 | 0 | 0 | pass |
-| loop-gated | 20 / 200 | 76 | 44,250 | 1,373 | 0 | 0 | pass |
-| loop-fast | 20 / 200 | 76 | 44,250 | 1,373 | 0 | 0 | pass |
-| loop-periodic | 20 / 200 | 78 | 44,304 | 1,375 | 0 | 0 | pass |
-| baud exact | 100 / 1000 | 24 | 6,737 | 225 | 0 | 0 | pass |
-| baud 2% fast | 100 / 980 | 24 | 6,737 | 225 | 0 | 0 | pass |
-| baud 2% slow | 100 / 1020 | 24 | 6,737 | 225 | 0 | 0 | pass |
+| protocol | 20 / 200 | 150 | 10,887 | 2,650 | 0 | 0 | pass |
+| loop-gated | 20 / 200 | 105 | 44,540 | 1,818 | 0 | 0 | pass |
+| loop-fast | 20 / 200 | 105 | 44,540 | 1,818 | 0 | 0 | pass |
+| loop-periodic | 20 / 200 | 107 | 44,594 | 1,820 | 0 | 0 | pass |
+| baud exact | 100 / 1000 | 53 | 7,027 | 332 | 0 | 0 | pass |
+| baud 2% fast | 100 / 980 | 53 | 7,027 | 332 | 0 | 0 | pass |
+| baud 2% slow | 100 / 1020 | 53 | 7,027 | 332 | 0 | 0 | pass |
 
 Longest load or update measured by the design: 473 clocks.
 
