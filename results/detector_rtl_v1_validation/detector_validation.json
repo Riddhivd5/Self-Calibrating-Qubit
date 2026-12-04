@@ -16,7 +16,7 @@
    "armed_mismatches": 0,
    "alarm_mismatches": 0,
    "threshold_mismatches": 0,
-   "seconds": 5.3,
+   "seconds": 7.1,
    "pass": true,
    "levels": [
     0.01,
@@ -176,7 +176,7 @@
    "armed_mismatches": 0,
    "alarm_mismatches": 0,
    "threshold_mismatches": 0,
-   "seconds": 6.8,
+   "seconds": 7.8,
    "pass": true
   },
   {
@@ -208,7 +208,7 @@
    "armed_mismatches": 0,
    "alarm_mismatches": 0,
    "threshold_mismatches": 0,
-   "seconds": 0.1,
+   "seconds": 0.2,
    "pass": true
   },
   {
@@ -224,7 +224,7 @@
    "armed_mismatches": 0,
    "alarm_mismatches": 0,
    "threshold_mismatches": 0,
-   "seconds": 177.7,
+   "seconds": 199.2,
    "pass": true
   },
   {

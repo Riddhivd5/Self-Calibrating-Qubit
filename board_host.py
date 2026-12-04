@@ -279,7 +279,7 @@ def data_scale(data, p1_at):
     return 2.0 ** -np.ceil(np.log2(m / 0.95))
 
 
-def run_arm(board, arm, data, cfg, seed, hw0, hws, matcher, etas, n_steps, log):
+def run_arm(board, arm, data, cfg, seed, hw0, hws, matcher, etas, n_steps, log, win):
     import adaptive_boundary_v5 as v5
     from adaptive_boundary import classify
     p1_at = cfg["p1"] if callable(cfg["p1"]) else (lambda i, n: cfg["p1"])
@@ -297,8 +297,8 @@ def run_arm(board, arm, data, cfg, seed, hw0, hws, matcher, etas, n_steps, log):
     config = lambda c0, c1: bm.cmd_config(rm.centroid_to_fix(c0 * s), rm.centroid_to_fix(c1 * s), inv, prior, rm.eta_q16(eq),
                                           rm.eta_q16(ea), gated, n_unl)
     hw = hw0
-    beats = v5.WIN * hw0.circ.num_detectors // bm.LANES
-    assert v5.WIN * hw0.circ.num_detectors % bm.LANES == 0
+    beats = win * hw0.circ.num_detectors // bm.LANES
+    assert win * hw0.circ.num_detectors % bm.LANES == 0 and 128 < beats <= 699050, "--win out of range"
 
     def decisions(pts):
         i, qq = q(pts)
@@ -307,7 +307,7 @@ def run_arm(board, arm, data, cfg, seed, hw0, hws, matcher, etas, n_steps, log):
     def measure(hw, sampler, rng, pool0, pool1):
         mis0 = decisions(pool0) == 1
         mis1 = decisions(pool1) == 0
-        true = sampler.sample(v5.WIN)
+        true = sampler.sample(win)
         idx = rng.integers(0, len(pool0), true.shape)
         flip = np.where(true, mis1[idx], mis0[idx])
         det, obs = hw.m2d.convert(measurements=true ^ flip, separate_observables=True)
@@ -341,7 +341,7 @@ def run_arm(board, arm, data, cfg, seed, hw0, hws, matcher, etas, n_steps, log):
             r = board.do(bm.cmd_update(*q(sd["unl"][p1_at(si, n_all)])), "U")
             upd = r[1] if len(r) == 2 else -1
         rec = board.record() or {}
-        log.append(dict(arm=arm, step=si, t=sd["t"], errors=k, shots=v5.WIN, ler=k / v5.WIN, misassign=mis, flip=flip,
+        log.append(dict(arm=arm, step=si, t=sd["t"], errors=k, shots=win, ler=k / win, misassign=mis, flip=flip,
                         fire=float(det.mean()), window_count=rec.get("win_count", ""), armed=st >> 3 & 1, alarm=st >> 4 & 1,
                         updates=upd, recalibrated=recal, eta_used=rec.get("eta_used", ""), update_clocks=rec.get("update_clocks", ""),
                         overflow=rec.get("overflow", ""), board_timestamp=rec.get("timestamp", ""),
@@ -379,13 +379,16 @@ def cmd_loop(a):
     log = []
     for arm in a.arms:
         t0 = time.time()
-        run_arm(board, arm, data, cfg, seed, hw0, hws, matcher, etas, n_steps, log)
+        run_arm(board, arm, data, cfg, seed, hw0, hws, matcher, etas, n_steps, log, a.win)
         rows = [r for r in log if r["arm"] == arm]
         print(f"  {arm:13s} LER {100 * sum(r['errors'] for r in rows) / sum(r['shots'] for r in rows):.3f} %  "
               f"alarms {sum(r['alarm'] for r in rows)}  model mismatches so far {board.mismatches}  ({time.time() - t0:.0f} s)",
               flush=True)
     link.close()
     sw = None
+    if a.win != v5.WIN and not a.no_software:
+        print(f"--win {a.win} differs from the software window ({v5.WIN}): software comparison skipped")
+        a.no_software = True
     if not a.no_software:
         print("software run of the same scenario and seed (ler_comparison.run)...", flush=True)
         r = lc.run(data, cfg["p1"], hw0, hws, matcher, etas, cfg["phys"], seed)
@@ -400,7 +403,7 @@ def cmd_loop(a):
     clocks = [r["update_clocks"] for r in log if r["updates"] not in ("", -1) and r["update_clocks"] != ""]
     L = [f"# Board-in-the-loop run: {a.scenario}, seed {seed}", "",
          ("Model only (--sim), no hardware. " if a.sim else f"Arty A7-100T on {link.port}, board clock {mhz:.2f} MHz. ")
-         + f"{n_steps} steps, {v5.WIN} shots per window, d = {v5.D}, physical error {v5.P_PHYS}. The board classifies every point, "
+         + f"{n_steps} steps, {a.win} shots ({a.win * v5.D} QEC rounds) per monitor window, d = {v5.D}, physical error {v5.P_PHYS}. The board classifies every point, "
          "runs the drift monitor and re-centres its boundary; the host samples Stim outcomes, applies the board's decisions, "
          "decodes with a fixed PyMatching decoder and reloads labelled centroids for the periodic arms. Each window is measured at "
          "the boundary from before that step's update; the periodic arms reload first, as in ler_comparison.", "",
@@ -452,6 +455,8 @@ def main():
             p.add_argument("--steps", type=int, default=0, help="first N steps only (0 = all)")
             p.add_argument("--data-dir", default=os.path.join(HERE, "data"))
             p.add_argument("--no-software", action="store_true")
+            p.add_argument("--win", type=int, default=1500, help="shots per monitor window (default 1500 as in the software; "
+                           "smaller windows give finer detection latency, software comparison is then skipped)")
             p.add_argument("--out-dir", required=True)
             p.add_argument("--force", action="store_true")
     a = ap.parse_args()

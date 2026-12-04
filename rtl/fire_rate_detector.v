@@ -26,6 +26,7 @@
 //   * cfg_win_beats * LANES + 1 must fit in CNT_W bits
 //   * the search takes under 2000 clocks (CNT_W = 24); `searching` is high
 //     meanwhile. Windows that end during the search are reported unarmed.
+//     `busy` is also high while a reference window count is squared.
 // ============================================================================
 
 (* use_dsp = "no" *)
@@ -49,7 +50,9 @@ module fire_rate_detector #(
     output reg                  alarm,          // armed && win_count >= threshold
     output reg  [CNT_W:0]       threshold,      // T (nmax + 1 means "never")
     output reg                  ref_done,       // reference recorded and threshold computed
-    output wire                 searching       // threshold calculation in progress
+    output wire                 searching,      // threshold calculation in progress
+    output wire                 busy            // any reference or threshold arithmetic in progress (searching, or
+                                                // squaring a reference window count); low again before the next window ends
 );
 
     localparam K   = 6;
@@ -157,6 +160,7 @@ module fire_rate_detector #(
     wire [SQW-1:0]      s2_6    = (s2_x << 2) + (s2_x << 1);
 
     assign searching = (st != S_IDLE) && (st != S_REF) && (st != S_REFSQ) && (st != S_RUN);
+    assign busy      = (st != S_IDLE) && (st != S_REF) && (st != S_RUN);
 
     always @(posedge clk) begin
         if (!rst_n) begin

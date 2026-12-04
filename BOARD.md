@@ -106,6 +106,12 @@ python board_host.py loop --scenario step_q1 --out-dir results/board_loop/step_q
 Others: `real_q0`, `real_q2`, `slow_q1`, `quiet_q1`, `physical_quiet_q1`, `step_physical_q1`. Default arms: `frozen`,
 `periodic_24h`, `fast`, `gated` (also available: `slow`, `periodic_12h`, `periodic_48h`; set with `--arms`).
 
+Detection latency: `--win N` sets the shots per monitor window (default 1500 = 7500 QEC rounds), for example
+`python board_host.py loop --scenario step_q1 --arms frozen --win 50 --out-dir results/board_loop/step_q1_win50`
+(250 rounds per window; the software comparison is skipped because the software uses 1500-shot windows).
+
+Summary of all runs: `python board_results_report.py` writes `results/board_loop/README.md`.
+
 Each run writes `board_summary.md` (LER per arm with 95% intervals, the software LER on the same Stim outcomes, alarms,
 update time in clocks and microseconds), `board_steps.csv` (one row per arm and step, with the board timestamp) and
 `run_config.json`. The line `Board replies checked against the bit-exact model: N commands, 0 mismatches` must say 0.

@@ -110,13 +110,13 @@ module board_top #(
     reg         det_start, det_valid;
     reg  [23:0] det_bits;
     reg  [19:0] win_beats;
-    wire        win_valid, det_armed, det_alarm, ref_done, searching;
+    wire        win_valid, det_armed, det_alarm, ref_done, searching, det_busy;
     wire [23:0] win_count;
     wire [24:0] threshold;
     fire_rate_detector #(.LANES(24), .CNT_W(24), .BEAT_W(20)) u_det (
         .clk(clk), .rst_n(rst_n), .cfg_win_beats(win_beats), .start(det_start), .det_valid(det_valid), .det_bits(det_bits),
         .win_valid(win_valid), .win_count(win_count), .armed(det_armed), .alarm(det_alarm), .threshold(threshold),
-        .ref_done(ref_done), .searching(searching));
+        .ref_done(ref_done), .searching(searching), .busy(det_busy));
 
     reg        last_armed, last_alarm;
     reg [23:0] last_count;
@@ -303,9 +303,9 @@ module board_top #(
                     end
                     if (count == 0) begin st <= S_DWAIT; wcnt <= 0; end
                 end
-                S_DWAIT: begin                       // let the monitor pipeline drain and any threshold search finish
+                S_DWAIT: begin                       // let the monitor pipeline drain and its reference arithmetic finish
                     if (wcnt != 5'd16) wcnt <= wcnt + 1'b1;
-                    else if (!searching) begin reply <= {336'd0, status}; reply_n <= 6'd1; st <= S_SEND; end
+                    else if (!det_busy) begin reply <= {336'd0, status}; reply_n <= 6'd1; st <= S_SEND; end
                 end
                 S_CW0: begin                         // give the load two clocks to take effect
                     if (wcnt != 5'd2) wcnt <= wcnt + 1'b1; else st <= S_CWAIT;
