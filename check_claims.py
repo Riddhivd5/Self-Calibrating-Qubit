@@ -221,6 +221,71 @@ def gv(*k):
     return x
 
 
+def e1(q, what):
+    x = [r for r in rows("real149", "real_event_checks.csv") if r["qubit"] == str(q)]
+    sh = [float(r["centroid_shift_sigma"]) for r in x]
+    return f"{max(sh):.2f}" if what == "max" else str(sum(v > 1 for v in sh))
+
+
+def e1_perm(q):
+    sec = text("real149", "real_event_checks.txt").split(f"### q{q}")[1].split("\n### ")[0]
+    return re.search(r"quartiles: p = ([0-9]+\.[0-9]+)", sec).group(1)
+
+
+def spacing():
+    m = re.search(r"median ([0-9.]+) h, min [0-9.]+ h, max ([0-9.]+) h; \d+ gaps under 1 h, (\d+) over 6 h", text("real149", "real_event_checks.txt"))
+    return f"median {m.group(1)} h, max {m.group(2)} h, {m.group(3)} gaps over 6 h"
+
+
+def sweep(kind, d, p, col):
+    sec = text("noise_sweep", "noise_sweep_table.md").split(f"## {kind}")[1].split("\n## ")[0]
+    for l in sec.splitlines():
+        c = [x.strip() for x in l.split("|")]
+        if len(c) > 6 and c[1] == str(d) and c[2] == str(p):
+            return float(c[{"frozen": 3, "oracle": 4, "ratio": 5}[col]].split(" [")[0])
+    raise KeyError((d, p))
+
+
+def sweep_ratio(kind, d, p):
+    return f"{sweep(kind, d, p, 'ratio'):.1f}"
+
+
+def sweep_diff(d, p):
+    return f"{sweep('Step', d, p, 'frozen') - sweep('Step', d, p, 'oracle'):.1f}"
+
+
+def board_vs_software():
+    n = inside = 0
+    worst = 0.0
+    for l in text("board_loop", "README.md").splitlines():
+        c = [x.strip() for x in l.split("|")]
+        if len(c) > 8 and re.match(r"^\d+ / \d+$", c[4]):
+            m = re.match(r"([0-9.]+) \[([0-9.]+), ([0-9.]+)\]", c[5])
+            sw = float(c[6])
+            n += 1
+            inside += float(m.group(2)) <= sw <= float(m.group(3))
+            worst = max(worst, abs(float(m.group(1)) - sw))
+    return f"{inside} of {n} rows, largest difference {worst:.3f} points"
+
+
+def fv(key):
+    return js("frozen_vectors", "frozen_vectors.json")[key]
+
+
+def fv_rtl():
+    t = text("frozen_vectors", "frozen_vectors_rtl.md")
+    return " / ".join(re.search(pat, t).group(1) for pat in (r"differs from the stored one in (\d+) lines", r"(\d+) mismatches"))
+
+
+def att_feat(pool, key):
+    r = js("attribution_features", "attribution_features.json")["results"][pool]
+    return f"{r['all three']['auc']:.3f} vs {r['fire rate + correlation (RTL features)']['auc']:.3f}"
+
+
+def threshold():
+    return f"{js('threshold_check', 'threshold_check.json')['crossing']:.3f}"
+
+
 def board_cmds():
     c = [json.load(open(p)) for p in glob.glob(os.path.join(R, "board_loop", "*", "run_config.json"))]
     return f"{sum(x['commands'] for x in c):,} commands, {sum(x['model_mismatches'] for x in c)} mismatches"
@@ -247,6 +312,34 @@ CLAIMS = [
      lambda: f"{gv('drift', 'q1', 'generator', 'abs_max'):.2f} vs {gv('drift', 'q1', 'real', 'abs_max'):.2f}"),
     ("Generator", "Drift, mean shift (sigma), q0 real vs generator", "+0.23 vs -0.05",
      lambda: f"{gv('drift', 'q0', 'real', 'mean'):+.2f} vs {gv('drift', 'q0', 'generator', 'mean'):+.2f}"),
+    # ------------------------------------------------ real data: E1
+    ("Data", "Snapshot spacing", "median 2.56 h, max 16.00 h, 9 gaps over 6 h", spacing),
+    ("Data (E1)", "Largest centroid shift from snapshot 0 (cloud sigma), q0 / q1 / q2", "1.32 / 2.33 / 0.91", lambda: " / ".join(e1(q, "max") for q in range(3))),
+    ("Data (E1)", "Snapshots with centroid shift above 1 sigma, q0 / q1 / q2", "108 / 9 / 0", lambda: " / ".join(e1(q, "count") for q in range(3))),
+    ("Data (E1)", "Largest boundary-midpoint shift along the centroid axis (sigma), q0 / q1 / q2", "0.34 / 0.46 / 0.46",
+     lambda: " / ".join(f"{gv('drift', f'q{q}', 'real', 'abs_max'):.2f}" for q in range(3))),
+    ("Data (E1)", "Centroid jumps at IBM readout_error changes vs elsewhere, permutation test within gap quartiles, p for q0 / q1 / q2",
+     "0.0088 / 0.2419 / 0.0025", lambda: " / ".join(e1_perm(q) for q in range(3))),
+    # ------------------------------------------------ noise map: E2
+    ("Noise sweep (E2)", "Step, d = 5, simulation: frozen / oracle at p = 0.0005 / 0.001 / 0.0035 / 0.005", "21.7 / 18.8 / 7.5 / 5.0",
+     lambda: " / ".join(sweep_ratio("Step", 5, p) for p in ("0.0005", "0.001", "0.0035", "0.005"))),
+    ("Noise sweep (E2)", "Step, d = 3, simulation: frozen / oracle at p = 0.0035 / 0.005", "4.0 / 3.4",
+     lambda: " / ".join(sweep_ratio("Step", 3, p) for p in ("0.0035", "0.005"))),
+    ("Noise sweep (E2)", "Step, d = 5: frozen minus oracle LER (points) at p = 0.0005 / 0.005", "4.3 / 8.4",
+     lambda: f"{sweep_diff(5, '0.0005')} / {sweep_diff(5, '0.005')}"),
+    ("Noise sweep (E2)", "Threshold of the sweep's noise model: d = 5 and d = 7 curves cross at p", "0.007", threshold),
+    # ------------------------------------------------ board against software (E6)
+    ("Board", "Software LER inside the board's 95% interval (same Stim outcomes), rows of the board-loop table", "56 of 56 rows, largest difference 0.036 points", board_vs_software),
+    # ------------------------------------------------ frozen test vectors
+    ("Frozen vectors", "Classifier: cycles, model mismatches; re-centring: points, updates, model mismatches", "9,780 cycles, 0; 8,014 points, 97 updates, 0",
+     lambda: f"{fv('classifier_cycles'):,} cycles, {fv('classifier_model_mismatches')}; {fv('recentre_points'):,} points, {fv('recentre_updates')} updates, {fv('recentre_model_mismatches')}"),
+    ("Frozen vectors", "RTL simulation on the stored stimulus: classifier / re-centring mismatches", "0 / 0", fv_rtl),
+    # ------------------------------------------------ attribution features
+    ("Attribution", "Held-out AUC, all three features vs the RTL's pair (fire rate + correlation): all kinds pooled / without reset errors",
+     "0.898 vs 0.898 / 1.000 vs 1.000",
+     lambda: " / ".join(att_feat(p, "auc") for p in ("all held-out conditions pooled", "without the reset-error kind"))),
+    ("Attribution", "Largest AUC difference between all three features and the RTL's pair", "below 0.001",
+     lambda: "below 0.001" if js("attribution_features", "attribution_features.json")["largest_abs_difference"] < 0.001 else "0.001 or more"),
     # ------------------------------------------------ Artix-7, full design
     ("Artix-7", "Board design timing (WNS / WHS)", "0.964 / 0.013 ns", lambda: f"{summary(r'WNS\) ([0-9.]+)')} / {summary(r'WHS\) ([0-9.]+)')} ns"),
     ("Artix-7", "Board design totals", "5,612 LUT, 5,015 FF, 4 DSP, 1 BRAM",
@@ -256,6 +349,7 @@ CLAIMS = [
     ("Artix-7", "Drift monitor in the design", "1,118 (1.76%)", lambda: lut_pct(hier("u_det", "LUT"), A7)),
     ("Artix-7", "Attribution in the design", "2,389 (3.77%)", lambda: lut_pct(hier("u_attr", "LUT"), A7)),
     ("Artix-7", "Classifier in the design (LUT)", "51", lambda: str(hier("u_disc", "LUT"))),
+    ("Artix-7", "Classifier + re-centring per readout channel in the design", "1,142 (1.80%)", lambda: lut_pct(hier("u_disc", "LUT") + hier("u_rc", "LUT"), A7)),
     # ------------------------------------------------ Artix-7, out of context
     ("Artix-7 OOC", "Classifier LUT / DSP / Fmax / latency", "21 / 2 / 181.1 MHz / 3 clocks",
      lambda: f"{block(OOC, 'discriminator', 'LUT')} / {block(OOC, 'discriminator', 'DSP')} / {block(OOC, 'discriminator', 'Fmax reg-to-reg (MHz)')} MHz / {block(OOC, 'discriminator', 'decision latency (clocks)')} clocks"),

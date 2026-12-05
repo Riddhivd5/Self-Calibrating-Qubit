@@ -26,7 +26,7 @@ the detector on the board and on the real data (`results/detector_figure/`), and
 (see "Checking the results" below).
 
 Not done: hardware syndromes (the board's decisions are applied to Stim-generated syndromes), twelve-week dataset (the data
-cover 15.6 days), public release of the dataset.
+cover 15.6 days), public release of the dataset, last-layer SGD in RTL (software model only).
 
 ## Main results
 
@@ -39,6 +39,7 @@ number here is checked by `check_claims.py`.
 | Recovery of that increase: detector-gated / always-on adaptation / periodic recalibration every 24 h | 96.5% / 96.4% / 86.6% (slow drift: 99.6% / 99.8% / 99.2%) | `results/board_loop/` |
 | Step detected | in the first window after onset in 7 of 7 runs, from 250 QEC rounds | `results/board_loop/` |
 | Convergence after the step | 1-2 updates of 1500 unlabelled points | `results/convergence_time/` |
+| Where a frozen boundary hurts: frozen / oracle LER under the 1-sigma step, d = 5, simulation | 21.7x at p = 0.0005, 18.8x at 0.001, 7.5x at 0.0035, 5.0x at 0.005; threshold of this noise model about p = 0.007 | `results/noise_sweep/`, `results/threshold_check/` |
 | Readout-vs-physical attribution AUC | 0.894 (1x readout error), 0.889 (2x); 1.000 / 0.989 without reset errors | `results/board_attribution/` |
 | Re-centring logic | 1,091 LUT, 1.72% of the xc7a100t, in the placed and routed design; 0.26% of the RFSoC part | `results/headline_table/` |
 | Classifier latency | 3 clocks (30 ns at 100 MHz), unchanged while the boundary updates (RTL simulation) | `results/classifier_latency/` |
@@ -46,15 +47,28 @@ number here is checked by `check_claims.py`.
 
 ## Limitations
 
-- The real data cover 149 snapshots over 15.6 days (ibm_fez, q0-q2), not twelve weeks, and their drift is mild: on replayed
-  real drift the adaptive and frozen LER intervals overlap for q0 and q1, and on q0 periodic recalibration every 24 h gives a
-  slightly lower LER than adaptation.
-- The monitor's alarms on the real data show no link to the steps at which IBM's reported readout error changed
-  (`results/detector_figure/`). On q0 it alarms at most snapshots because its reference, the first snapshot, has an unusually
-  low misassignment; `results/monitor_reference/` shows how the alarms change with a later reference (a check made after the
-  board results were seen).
+- The real data cover 149 snapshots over 15.6 days (ibm_fez, q0-q2), not twelve weeks, with a median spacing of 2.56 h (9 gaps
+  over 6 h, longest 16 h). Individual cloud centroids move by up to 2.33 sigma (q1; q0 1.32, q2 0.91), but the shift of the
+  decision-boundary midpoint stays within 0.46 sigma, so the effect on the LER is small: on replayed real drift the adaptive and
+  frozen LER intervals overlap for q0 and q1, and on q0 periodic recalibration every 24 h gives a slightly lower LER than
+  adaptation.
+- Centroid jumps are larger at the steps where IBM's reported readout error changed on q0 and q2, but not on q1 (permutation
+  tests within gap-length quartiles, p = 0.0088, 0.2419 and 0.0025; `results/real149/`). The board monitor's alarms on the real
+  data show no link to those steps (`results/detector_figure/`). On q0 it alarms at most snapshots because its reference, the
+  first snapshot, has an unusually low misassignment; `results/monitor_reference/` shows how the alarms change with a later
+  reference (a check made after the board results were seen). An earlier Python monitor on 4000-shot windows
+  (`results/real149/real_per_qubit_output.txt`) gives different alarm counts because its implementation and windows differ; the
+  headline figure uses the board monitor.
 - Reset errors cannot be told from readout errors in the syndromes; attribution is weaker at higher readout error (AUC 0.821 at
   3x in simulation).
+- Per-ancilla asymmetry is not used in the RTL attribution (fire rate and round-to-round correlation only); adding it to those two
+  features changes the AUC by less than 0.001 in the held-out protocol (`results/attribution_features/`).
+- The frozen-boundary damage is largest relative to the oracle far below threshold (21.7x at p = 0.0005) and smaller near it
+  (5.0x at p = 0.005, d = 5); in absolute LER the damage grows with p (4.3 to 8.4 points). The pre-registered 2-10x near
+  threshold holds there; the far-below-threshold shrinkage does not hold for the ratio (`results/noise_sweep/`).
+- The generator is phenomenological: rotation, gain and separation drift, correlated stochastic wander of the centroids and an
+  optional T1-like decay, with parameters fitted to the IBM snapshots. It has no explicit resonator-frequency or Stark-shift
+  parameters, and its drift check against the real centroids is in-sample (`results/generator_validation/`).
 - Detector-gated and always-on adaptation give nearly the same LER.
 - Syndromes are generated with Stim; the board classifies IQ points and adapts, but no syndromes come from real hardware.
 - "No added latency" is shown in RTL simulation: on the board, classify and update commands arrive one after another.
@@ -76,6 +90,7 @@ number here is checked by `check_claims.py`.
 | `rtl/` | Baseline discriminator (`discriminator.v`, Q1.15); drift monitor (`fire_rate_detector.v`, model `detector_model.py`); readout-vs-physical attribution (`attribution.v`, model `attribution_model.py`, detector layout `attr_layout.vh`); label-free boundary re-centring (`recentre.v`, model `recentre_model.py`, table `sigmoid_lut.mem`); board top level with UART (`board_top.v`, `uart.v`, pins `board_top.xdc`, protocol and model `board_model.py`); Vivado scripts `build.tcl`, `program.tcl` and `synth_blocks.tcl` (each block on its own); a testbench and a `validate_*.py` script for each block |
 | `board_host.py`, `BOARD.md`, `board_results_report.py` | Host program for the board (find, check against the model, closed loop), the steps to build, program and run on the Arty A7-100T, and the summary of the board runs |
 | `tests/` | Generator tests (`python -m pytest tests`) |
+| `rtl/frozen_vectors/` | Frozen test vectors for the classifier and the re-centring block: stimulus files of the file-driven testbenches, the expected responses from the bit-exact models, and `SHA256SUMS` |
 | `results/` | Outputs of the scripts below; each folder holds the summary the paper quotes |
 
 Superseded scripts (adaptive_boundary v2-v4, early Gate 1 and attribution prototypes) were removed in b4d3b86 and remain in git
@@ -88,6 +103,9 @@ Run everything from the repo root.
 | Paper result | Script | Results |
 |---|---|---|
 | Generator vs Lienhard et al. (t = 0), vs the real snapshots, and its drift over time | `generator_validation.py` (same checks as `notebooks/validate_generator.ipynb`) | `results/generator_validation/` |
+| Frozen test vectors: checksums, models and (with `--rtl`, needs Icarus Verilog) RTL against the stored responses | `rtl/frozen_vectors.py [--rtl]` | `results/frozen_vectors/` |
+| Threshold of the sweep's noise model: where the d = 5 and d = 7 curves cross | `threshold_check.py` | `results/threshold_check/` |
+| Does per-ancilla asymmetry add to the attribution features of the RTL | `attribution_feature_check.py` (about 7 minutes) | `results/attribution_features/` |
 | Real data: snapshot timing, per-qubit drift, detector on real events | `real_event_checks.py`, `real_per_qubit.py` (use `real_drift_detector.py`) | `results/real149/` |
 | Generator fit (bootstrap, largest correlation 0.18) | `analysis/refit_generator.py` | `analysis/refit_results/` |
 | LER damage under drift, d = 3 and 5 (Gate 1) | `qec_gate1_ler.py` | `results/gate1_149/` |
@@ -128,8 +146,9 @@ python verify.py
 ```
 regenerates every figure, table and summary that is built from saved results (about 1 minute) in a temporary copy, checks that
 the text outputs are identical to the repository, and runs `check_claims.py`. `python verify.py --rtl` also reruns the RTL
-simulations (about 45 minutes, needs Icarus Verilog). The long simulations, the board runs and the Vivado builds are not rerun;
-the folders above name their commands.
+simulations (about 45 minutes, needs Icarus Verilog). The long simulations, the board runs and the Vivado builds are not rerun
+(nor `threshold_check.py` and `attribution_feature_check.py`, whose Stim samples differ between computers); the folders above
+name their commands.
 
 Earlier Gate 2 runs are in `results/gate2/`; `results/regression/` holds consistency checks of `ler_comparison.py`.
 

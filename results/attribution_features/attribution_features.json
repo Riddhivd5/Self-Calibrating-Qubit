@@ -1,0 +1,64 @@
+{
+ "window": 1500,
+ "d": 5,
+ "pphys": 0.001,
+ "stim": "1.16.0",
+ "results": {
+  "all held-out conditions pooled": {
+   "correlation only": {
+    "auc": 0.8583712191358025,
+    "lo": 0.8485451736111111,
+    "hi": 0.8680279224537037
+   },
+   "fire rate + correlation (RTL features)": {
+    "auc": 0.8982121913580248,
+    "lo": 0.8897822260802469,
+    "hi": 0.906820200617284
+   },
+   "correlation + asymmetry": {
+    "auc": 0.8718023919753086,
+    "lo": 0.8627281925154321,
+    "hi": 0.8806687442129629
+   },
+   "all three": {
+    "auc": 0.8977848765432099,
+    "lo": 0.8892775810185186,
+    "hi": 0.9064416936728396
+   },
+   "difference": {
+    "all_three_minus_rtl": -0.0004273148148148387,
+    "lo": -0.000548657407407338,
+    "hi": -0.0003183564814813494
+   }
+  },
+  "without the reset-error kind": {
+   "correlation only": {
+    "auc": 0.9411240740740741,
+    "lo": 0.9350904861111111,
+    "hi": 0.9467741759259258
+   },
+   "fire rate + correlation (RTL features)": {
+    "auc": 1.0,
+    "lo": 1.0,
+    "hi": 1.0
+   },
+   "correlation + asymmetry": {
+    "auc": 0.9770122222222222,
+    "lo": 0.9736759444444445,
+    "hi": 0.9800768703703704
+   },
+   "all three": {
+    "auc": 1.0,
+    "lo": 1.0,
+    "hi": 1.0
+   },
+   "difference": {
+    "all_three_minus_rtl": 0.0,
+    "lo": 0.0,
+    "hi": 0.0
+   }
+  }
+ },
+ "largest_abs_difference": 0.0004273148148148387,
+ "time": "2026-12-06 03:11:30"
+}

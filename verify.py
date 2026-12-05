@@ -11,8 +11,9 @@ check_claims.py recomputes every number of the paper.
                              after run times are removed
 
 Not re-run here (long simulations; their per-window outputs are the raw data the steps above read): results/closed_loop,
-periodic_downtime, gating, noise_sweep, attribution_heldout, attribution_fixed_point, sgd_boundary, decoder_check,
-detector_scoring, gate1_149, gate2, regression; and the board runs and Vivado reports, which need the hardware.
+periodic_downtime, gating, noise_sweep, attribution_heldout, attribution_fixed_point, attribution_features, threshold_check,
+sgd_boundary, decoder_check, detector_scoring, gate1_149, gate2, regression; and the board runs and Vivado reports, which need
+the hardware.
 Each of those folders names the script and command that made it.
 
 Usage (repo root, needs git; --rtl also needs iverilog): python verify.py [--rtl]
@@ -44,6 +45,8 @@ REPORTS = [  # (step, command, outputs)
     ("headline figure 2", ["headline_detector_figure.py"], ["results/detector_figure/"]),
     ("headline table", ["headline_table.py"], ["results/headline_table/"]),
     ("generator validation (Lienhard et al., real snapshots, drift)", ["generator_validation.py"], ["results/generator_validation/"]),
+    ("frozen test vectors (checksums, bit-exact models)", ["rtl/frozen_vectors.py", "--out-dir", "results/frozen_vectors"],
+     ["results/frozen_vectors/frozen_vectors.md", "results/frozen_vectors/frozen_vectors.json"]),
     ("monitor reference check (bit-exact model; Stim samples differ between computers, so only run, not compared)",
      ["monitor_reference_check.py", "--out-dir", "results/monitor_reference_rerun"], []),
 ]
@@ -65,6 +68,8 @@ RTL = [  # (step, command, {output written by the step: file in the repository})
      {"board_validation.md": "results/board_rtl_validation/board_validation.md"}),
     ("classifier latency during updates", ["rtl/validate_classifier_latency.py", "--out-dir", "OUT"],
      {"classifier_latency.md": "results/classifier_latency/classifier_latency.md"}),
+    ("frozen test vectors through the RTL", ["rtl/frozen_vectors.py", "--rtl", "--out-dir", "OUT"],
+     {"frozen_vectors_rtl.md": "results/frozen_vectors/frozen_vectors_rtl.md"}),
 ]
 TEXT = (".md", ".csv", ".json", ".txt")
 DURATION = re.compile(r"\(\s*[0-9.]+ ?s\)|[0-9.]+ s\b")

@@ -1,0 +1,12 @@
+{
+ "sha256_match": true,
+ "classifier_cycles": 9780,
+ "classifier_valid_outputs": 9081,
+ "classifier_model_mismatches": 0,
+ "recentre_points": 8014,
+ "recentre_loads": 41,
+ "recentre_updates": 97,
+ "recentre_outputs": 138,
+ "recentre_overflow_outputs": 1,
+ "recentre_model_mismatches": 0
+}
