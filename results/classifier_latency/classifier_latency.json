@@ -1,0 +1,56 @@
+{
+ "points_offered": 400000,
+ "batch": 1500,
+ "eta": 0.3,
+ "tests": {
+  "point on every clock": {
+   "points_in": 399999,
+   "results_out": 399999,
+   "late_or_early_clocks": 0,
+   "differs_from_frozen_timing": 0,
+   "wrong_decisions": 0,
+   "updates": 23,
+   "coefficient_change_clocks": 23,
+   "changes_outside_upd_done": 0,
+   "points_classified_during_update": 10644,
+   "update_clocks_min": 459,
+   "update_clocks_max": 465,
+   "points_taken_by_recentring": 35396,
+   "decisions_differing_from_frozen": 6433,
+   "overflow_or_taken_while_busy": 0
+  },
+  "random idle clocks": {
+   "points_in": 299442,
+   "results_out": 299442,
+   "late_or_early_clocks": 0,
+   "differs_from_frozen_timing": 0,
+   "wrong_decisions": 0,
+   "updates": 22,
+   "coefficient_change_clocks": 22,
+   "changes_outside_upd_done": 0,
+   "points_classified_during_update": 7662,
+   "update_clocks_min": 459,
+   "update_clocks_max": 465,
+   "points_taken_by_recentring": 34387,
+   "decisions_differing_from_frozen": 4847,
+   "overflow_or_taken_while_busy": 0
+  }
+ },
+ "control": {
+  "points_in": 299442,
+  "results_out": 299442,
+  "late_or_early_clocks": 150182,
+  "differs_from_frozen_timing": 150182,
+  "wrong_decisions": 144663,
+  "updates": 22,
+  "coefficient_change_clocks": 22,
+  "changes_outside_upd_done": 0,
+  "points_classified_during_update": 7662,
+  "update_clocks_min": 459,
+  "update_clocks_max": 465,
+  "points_taken_by_recentring": 34387,
+  "decisions_differing_from_frozen": 145480,
+  "overflow_or_taken_while_busy": 0
+ },
+ "all_pass": true
+}
