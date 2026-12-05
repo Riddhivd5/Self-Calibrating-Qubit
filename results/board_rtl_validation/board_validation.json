@@ -12,7 +12,7 @@
    "wrong_replies": 0,
    "framing_errors": 0,
    "max_update_clocks": 359,
-   "seconds": 85.7,
+   "seconds": 95.5,
    "pass": true
   },
   {
@@ -26,7 +26,7 @@
    "wrong_replies": 0,
    "framing_errors": 0,
    "max_update_clocks": 470,
-   "seconds": 267.9,
+   "seconds": 316.1,
    "pass": true
   },
   {
@@ -40,7 +40,7 @@
    "wrong_replies": 0,
    "framing_errors": 0,
    "max_update_clocks": 473,
-   "seconds": 254.9,
+   "seconds": 306.5,
    "pass": true
   },
   {
@@ -54,7 +54,7 @@
    "wrong_replies": 0,
    "framing_errors": 0,
    "max_update_clocks": 405,
-   "seconds": 251.2,
+   "seconds": 342.0,
    "pass": true
   },
   {
@@ -68,7 +68,7 @@
    "wrong_replies": 0,
    "framing_errors": 0,
    "max_update_clocks": 469,
-   "seconds": 191.1,
+   "seconds": 263.7,
    "pass": true
   },
   {
@@ -82,7 +82,7 @@
    "wrong_replies": 0,
    "framing_errors": 0,
    "max_update_clocks": 469,
-   "seconds": 179.7,
+   "seconds": 241.5,
    "pass": true
   },
   {
@@ -96,7 +96,7 @@
    "wrong_replies": 0,
    "framing_errors": 0,
    "max_update_clocks": 469,
-   "seconds": 189.5,
+   "seconds": 254.5,
    "pass": true
   }
  ],

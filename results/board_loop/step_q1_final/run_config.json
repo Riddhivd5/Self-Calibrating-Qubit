@@ -1,0 +1,34 @@
+{
+ "args": {
+  "cmd": "loop",
+  "port": null,
+  "sim": false,
+  "scenario": "step_q1",
+  "arms": [
+   "frozen",
+   "periodic_24h",
+   "fast",
+   "gated"
+  ],
+  "seed_index": 0,
+  "steps": 0,
+  "data_dir": "C:\\work\\Self-Calibrating-Qubit-gate2-adaptation\\data",
+  "no_software": false,
+  "win": 1500,
+  "out_dir": "results\\board_loop\\step_q1_final",
+  "force": false
+ },
+ "port": "COM11",
+ "clock_mhz": 100.018,
+ "data_scale": 0.25,
+ "git_commit": "",
+ "host": "Windows-11-10.0.26200-SP0",
+ "python": "3.14.10",
+ "numpy": "2.5.5",
+ "stim": "1.16.0",
+ "pymatching": "2.4.0",
+ "time": "2026-12-05 21:21:32",
+ "cmd": "board_host.py loop --scenario step_q1 --out-dir results\\board_loop\\step_q1_final",
+ "commands": 1053,
+ "model_mismatches": 0
+}

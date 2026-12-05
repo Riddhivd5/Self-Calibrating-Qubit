@@ -73,7 +73,7 @@ def main():
           "Software = `ler_comparison.run` on the same scenario, seed and Stim outcomes (frozen, periodic_24h, em_pi_fast_lag, "
           "gated_v5_lag). Seed = `--seed-index` (seed 200 + index). Alarms = windows in which the board's monitor alarmed.", "",
           "| scenario | seed | arm | errors / shots | board LER (%) [95% CI] | software LER (%) | alarms |", "|---|---|---|---|---|---|---|"]
-    by = {scen(c): n for n, (r, c, a) in runs.items() if scen(c)[2] == 1500 and not n.endswith(("_short2", "_attribution"))}
+    by = {scen(c): n for n, (r, c, a) in runs.items() if scen(c)[2] == 1500 and not n.endswith(("_short2", "_attribution", "_final"))}
     for key in sorted(by, key=lambda k: (ORDER.index(k[0]) if k[0] in ORDER else 99, k[1])):
         name = by[key]
         rows, cfg, arms = runs[name]
@@ -147,15 +147,26 @@ def main():
     if os.path.exists(att):
         body = open(att).read().split("\n", 2)[2]
         L += ["## Readout-vs-physical attribution on the board", "", "From `results/board_attribution/attribution_board.md`:", body.strip(), ""]
+    # the _final runs repeat a seed-0 run on the final bitstream; compare every window
+    fields = ("errors", "misassign", "fire", "alarm", "updates", "update_clocks", "software_errors")
+    reps = []
+    for n in sorted(runs):
+        if n.endswith("_final") and n[:-len("_final")] in runs:
+            new = runs[n][0]
+            old = {(r["arm"], r["step"]): r for r in runs[n[:-len("_final")]][0]}
+            same = all((r["arm"], r["step"]) in old and all(old[(r["arm"], r["step"])][f] == r[f] for f in fields) for r in new)
+            reps.append(f"`{n}` {'matches' if same else 'DIFFERS FROM'} `{n[:-len('_final')]}` in every window ({len(new)} windows; "
+                        "errors, misassignment, fire rate, alarms, updates and update clocks).")
+    final_note = " ".join(reps)
     L += ["## Notes", "",
           "- A first short run (real_q1, 10 steps) on the earlier bitstream gave 4 mismatches: the board answered the sixth reference "
           "window before the monitor had finished squaring its count, so the 'reference done' status bit read 0. `rtl/board_top.v` now "
           "waits for the monitor's `busy` output; all runs here are on the corrected bitstream (the short run was repeated as "
           "real_q1_short2).",
-          "- The closed-loop runs without the `_attribution` suffix used earlier bitstreams (before the calibrated attribution); "
-          "the `_attribution` runs used the final one. The classifier, monitor and re-centring source files are unchanged, and "
-          "the final bitstream passed the hardware check (`results/board_check/`) and ran the attribution test "
-          "(`results/board_attribution/`). `results/board_vivado/` holds the reports of the final bitstream.",
+          "- Bitstreams: the runs without a suffix used earlier bitstreams; the `_attribution` runs used the bitstream with the "
+          "calibrated attribution; the final bitstream (calibrated attribution and the smaller re-centring block, identical in "
+          "behaviour clock for clock in simulation) ran the hardware check (`results/board_check/`), the attribution test "
+          "(`results/board_attribution/`) and the `_final` runs. " + final_note,
           "- Vivado reports of this bitstream: `results/board_vivado/` (host name removed).",
           "- The laptop ran the code from a ZIP download, so `git_commit` in run_config.json is empty."]
     out = os.path.join(a.dir, "README.md")

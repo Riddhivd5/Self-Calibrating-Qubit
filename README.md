@@ -64,6 +64,9 @@ Run everything from the repo root.
 | Calibrated integer attribution vs the float classifier: AUC on held-out drift kinds at five readout-error levels, and the closed loop (not in the HiPC paper) | `rtl/validate_attribution_model.py` | `results/attribution_fixed_point/` |
 | Attribution RTL vs bit-exact model (not in the HiPC paper) | `rtl/validate_attribution_rtl.py` (needs Icarus Verilog) | `results/attribution_rtl_validation/` |
 | Vivado build of the board design: timing and resources, also per block out of context (not in the HiPC paper) | `rtl/build.tcl`, `rtl/synth_blocks.tcl` (Vivado) | `results/board_vivado/` |
+| Each block on its own on the RFSoC part xczu28dr-ffvg1517-2-e: resources and timing, out of context at 100 MHz (not in the HiPC paper) | `rtl/synth_blocks.tcl -tclargs xczu28dr-ffvg1517-2-e` (Vivado, Enterprise licence) | `results/rfsoc_blocks/` |
+| Periodic labelled recalibration with downtime (intervals 4-96 h, downtime per recalibration swept) vs label-free adaptation (not in the HiPC paper) | `periodic_downtime.py --seeds 8 --out-dir results/periodic_downtime` | `results/periodic_downtime/` |
+| Convergence time after a step drift: updates to 90% / 95% recovery, board (3 seeds) and simulation (8 seeds) (not in the HiPC paper) | `convergence_time.py` | `results/convergence_time/` |
 | Arty A7-100T: every reply vs the model (not in the HiPC paper) | `board_host.py check` (board) | `results/board_check/` |
 | Arty A7-100T closed loop: LER, recovery, detection latency, update time (not in the HiPC paper) | `board_host.py loop` (board), then `board_results_report.py` | `results/board_loop/` |
 | Arty A7-100T readout-vs-physical attribution at two readout-error levels (not in the HiPC paper) | `board_host.py attribution` (board) | `results/board_attribution/` |

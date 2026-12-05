@@ -1,0 +1,8 @@
+{
+ "onset_step": 14,
+ "thresholds": [
+  0.9,
+  0.95
+ ],
+ "points_per_update": 1500
+}

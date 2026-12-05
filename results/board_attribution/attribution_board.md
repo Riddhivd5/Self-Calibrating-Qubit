@@ -1,6 +1,6 @@
 # Readout-vs-physical attribution on the board (calibrated against reference windows)
 
-Arty A7-100T on COM11, board clock 100.03 MHz. At each readout-error level (multiple of e0 = 1%, e1 = 2%) the board records 6 healthy reference windows; then Stim windows of 1500 shots of each drift kind, tuned to fire-rate rises of +30%, +60%, +150%, +250% (drift sizes of attribution_heldout.py), are streamed in as syndrome beats. The board computes the rises in fire rate and round-to-round correlation over its reference and the integer classifier score (rtl/attribution.v); the float classifier (rtl/validate_attribution_model.py) sees the same windows and the same reference. Positive class = readout drift.
+Arty A7-100T on COM11, board clock 100.01 MHz. At each readout-error level (multiple of e0 = 1%, e1 = 2%) the board records 6 healthy reference windows; then Stim windows of 1500 shots of each drift kind, tuned to fire-rate rises of +30%, +60%, +150%, +250% (drift sizes of attribution_heldout.py), are streamed in as syndrome beats. The board computes the rises in fire rate and round-to-round correlation over its reference and the integer classifier score (rtl/attribution.v); the float classifier (rtl/validate_attribution_model.py) sees the same windows and the same reference. Positive class = readout drift.
 
 Board replies checked against the bit-exact model: 2182 commands, 0 mismatches.
 
