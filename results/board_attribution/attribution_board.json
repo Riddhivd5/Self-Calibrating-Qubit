@@ -5,7 +5,11 @@
   "sim": false,
   "out_dir": "results\\board_attribution",
   "win": 1500,
-  "n_win": 20,
+  "n_win": 15,
+  "bases": [
+   1.0,
+   2.0
+  ],
   "levels": [
    0.3,
    0.6,
@@ -15,30 +19,56 @@
   "force": true
  },
  "port": "COM11",
- "clock_mhz": 100.0,
- "results": {
-  "all kinds": {
-   "auc_board": 0.8975868055555556,
-   "auc_float": 0.8967230902777779,
-   "acc_board": 0.8861111111111111,
-   "acc_float": 0.8861111111111111,
+ "clock_mhz": 100.025,
+ "results": [
+  {
+   "base": 1.0,
+   "set": "all kinds",
+   "auc_board": 0.8937345679012346,
+   "auc_float": 0.8937345679012345,
+   "acc_board": 0.8888888888888888,
+   "acc_float": 0.8888888888888888,
    "agreement": 1.0,
-   "n_readout": 240,
-   "n_physical": 480
+   "n_readout": 180,
+   "n_physical": 360
   },
-  "without the reset-error kind": {
+  {
+   "base": 1.0,
+   "set": "without reset",
    "auc_board": 1.0,
    "auc_float": 1.0,
-   "acc_board": 0.996875,
-   "acc_float": 0.996875,
+   "acc_board": 1.0,
+   "acc_float": 1.0,
    "agreement": 1.0,
-   "n_readout": 240,
-   "n_physical": 400
+   "n_readout": 180,
+   "n_physical": 300
+  },
+  {
+   "base": 2.0,
+   "set": "all kinds",
+   "auc_board": 0.8893672839506174,
+   "auc_float": 0.8893441358024692,
+   "acc_board": 0.8592592592592593,
+   "acc_float": 0.8592592592592593,
+   "agreement": 1.0,
+   "n_readout": 180,
+   "n_physical": 360
+  },
+  {
+   "base": 2.0,
+   "set": "without reset",
+   "auc_board": 0.9893333333333334,
+   "auc_float": 0.9893333333333334,
+   "acc_board": 0.9666666666666667,
+   "acc_float": 0.9666666666666667,
+   "agreement": 1.0,
+   "n_readout": 180,
+   "n_physical": 300
   }
- },
- "commands": 1472,
+ ],
+ "commands": 2182,
  "model_mismatches": 0,
- "time": "2026-12-05 01:40:32",
+ "time": "2026-12-05 13:02:40",
  "cmd": "board_host.py attribution --out-dir results\\board_attribution --force",
  "host": "Windows-11-10.0.26200-SP0",
  "python": "3.14.10"

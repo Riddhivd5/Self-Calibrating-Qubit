@@ -15,9 +15,9 @@
 //   'M' count[2] count * (I[2] Q[2])      -> ceil(count/8) bytes of decisions,
 //                                            first point in bit 0
 //   'U' count[2] count * (I[2] Q[2])      -> status updates_done_in_this_command
-//   'A' addr[1] value[8]                  -> status   (attribution configuration: 0-23 M_k, 24 bias, 25 af,
-//                                            26 at, 27 ar, 28 window length in shots; see attribution.v)
-//   'R'                                   -> 69-byte record (see board_model.py)
+//   'A' addr[1] value[8]                  -> status   (attribution configuration: 0 bias, 1 af, 2 at,
+//                                            3 window length in shots; see attribution.v)
+//   'R'                                   -> 74-byte record (see board_model.py)
 //   anything else, or an illegal argument -> EE
 //
 // status: 0 overflow, 1 configured, 2 reference done, 3 last window armed,
@@ -122,28 +122,32 @@ module board_top #(
 
     // ---------------------------------------------------------------- attribution (readout vs physical)
     reg         attr_we;
-    reg  [4:0]  attr_addr;
+    reg  [1:0]  attr_addr;
     reg  [63:0] attr_data;
     reg  [15:0] attr_n;
-    wire        attr_rv, attr_ro, attr_busy, attr_ovf;
+    wire        attr_rv, attr_ro, attr_rf, attr_rdone, attr_busy, attr_ovf;
     wire [22:0] attr_F;
     wire signed [39:0] attr_T;
-    wire [36:0] attr_R;
+    wire signed [26:0] attr_dF;
+    wire signed [43:0] attr_dT;
     wire signed [79:0] attr_S;
     attribution u_attr (.clk(clk), .rst_n(rst_n), .cfg_win_shots(attr_n), .cfg_we(attr_we), .cfg_addr(attr_addr), .cfg_data(attr_data),
-                        .start(det_start), .det_valid(det_valid), .det_bits(det_bits), .res_valid(attr_rv), .res_F(attr_F),
-                        .res_T(attr_T), .res_R(attr_R), .res_score(attr_S), .res_readout(attr_ro), .busy(attr_busy), .overrun(attr_ovf));
-    reg         a_have, a_ro;
+                        .start(det_start), .det_valid(det_valid), .det_bits(det_bits), .res_valid(attr_rv), .res_ref(attr_rf),
+                        .res_F(attr_F), .res_T(attr_T), .res_dF(attr_dF), .res_dT(attr_dT), .res_score(attr_S),
+                        .res_readout(attr_ro), .ref_done(attr_rdone), .busy(attr_busy), .overrun(attr_ovf));
+    reg         a_have, a_ro, a_rf;
     reg  [15:0] a_cnt;
     reg  [22:0] a_F;
     reg  [39:0] a_T;
-    reg  [36:0] a_R;
+    reg  [31:0] a_dF;
+    reg  [47:0] a_dT;
     reg  [79:0] a_S;
     always @(posedge clk) begin
         if (!rst_n || det_start) begin
-            a_have <= 1'b0; a_ro <= 1'b0; a_cnt <= 0; a_F <= 0; a_T <= 0; a_R <= 0; a_S <= 0;
+            a_have <= 1'b0; a_ro <= 1'b0; a_rf <= 1'b0; a_cnt <= 0; a_F <= 0; a_T <= 0; a_dF <= 0; a_dT <= 0; a_S <= 0;
         end else if (attr_rv) begin
-            a_have <= 1'b1; a_ro <= attr_ro; a_cnt <= a_cnt + 1'b1; a_F <= attr_F; a_T <= attr_T; a_R <= attr_R; a_S <= attr_S;
+            a_have <= 1'b1; a_ro <= attr_ro; a_rf <= attr_rf; a_cnt <= a_cnt + 1'b1; a_F <= attr_F; a_T <= attr_T;
+            a_dF <= {{5{attr_dF[26]}}, attr_dF}; a_dT <= {{4{attr_dT[43]}}, attr_dT}; a_S <= attr_S;
         end
     end
 
@@ -203,7 +207,7 @@ module board_top #(
     reg [7:0]   ucount;
     reg [4:0]   wcnt;
     reg [31:0]  idle_cnt;
-    reg [559:0] reply;                             // up to 70 bytes, sent from bits [7:0]
+    reg [599:0] reply;                             // up to 75 bytes, sent from bits [7:0]
     reg [6:0]   reply_n;
 
     wire [7:0] status = {timed_out, overrun, gated, last_alarm, last_armed, ref_done, rc_conf, rc_ovf};
@@ -226,8 +230,8 @@ module board_top #(
     wire [207:0] arg3     = arg_next >> (208 - 24);
     wire [207:0] arg2     = arg_next >> (208 - 16);
     wire [207:0] arg9     = arg_next >> (208 - 72);
-    wire [207:0] arec = {a_S, 3'd0, a_R, a_T, 1'b0, a_F, a_cnt, 5'd0, attr_ovf, a_have, a_ro};
-    wire [543:0] rec = {arec, timestamp, n_seen, upd_clocks, eta_used, upd_count, win_index,
+    wire [247:0] arec = {a_S, a_dT, a_dF, a_T, 1'b0, a_F, a_cnt, 3'd0, attr_rdone, a_rf, attr_ovf, a_have, a_ro};
+    wire [583:0] rec = {arec, timestamp, n_seen, upd_clocks, eta_used, upd_count, win_index,
                         {7'd0, (ref_done ? threshold : 25'd0)}, last_count,
                         coef_c, coef_b, coef_a, c1q, c1i, c0q, c0i, status};
 
@@ -267,7 +271,7 @@ module board_top #(
                     cmd <= rx_data; argn <= 0; argc <= nargs(rx_data); argbuf <= 0;
                     if (nargs(rx_data) != 0) st <= S_ARG;
                     else if (rx_data == "P") begin reply <= 344'h01A5; reply_n <= 7'd2; st <= S_SEND; end
-                    else if (rx_data == "R") begin reply <= {rec, 8'h52}; reply_n <= 7'd69; st <= S_SEND; end
+                    else if (rx_data == "R") begin reply <= {rec, 8'h52}; reply_n <= 7'd74; st <= S_SEND; end
                     else begin reply <= 344'hEE; reply_n <= 7'd1; st <= S_SEND; end
                 end
                 S_ARG: if (rx_valid) begin
@@ -295,11 +299,11 @@ module board_top #(
                                 end
                             end
                             "A": begin
-                                if (arg9[7:0] < 8'd28) begin
-                                    attr_we <= 1'b1; attr_addr <= arg9[4:0]; attr_data <= arg9[71:8];
-                                    reply <= {552'd0, status}; reply_n <= 7'd1; st <= S_SEND;
-                                end else if (arg9[7:0] == 8'd28) begin
-                                    attr_n <= arg9[23:8]; reply <= {552'd0, status}; reply_n <= 7'd1; st <= S_SEND;
+                                if (arg9[7:0] < 8'd3) begin
+                                    attr_we <= 1'b1; attr_addr <= arg9[1:0]; attr_data <= arg9[71:8];
+                                    reply <= {592'd0, status}; reply_n <= 7'd1; st <= S_SEND;
+                                end else if (arg9[7:0] == 8'd3) begin
+                                    attr_n <= arg9[23:8]; reply <= {592'd0, status}; reply_n <= 7'd1; st <= S_SEND;
                                 end else begin reply <= 344'hEE; reply_n <= 7'd1; st <= S_SEND; end
                             end
                             "D": begin

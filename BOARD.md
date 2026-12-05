@@ -110,8 +110,9 @@ Detection latency: `--win N` sets the shots per monitor window (default 1500 = 7
 `python board_host.py loop --scenario step_q1 --arms frozen --win 50 --out-dir results/board_loop/step_q1_win50`
 (250 rounds per window; the software comparison is skipped because the software uses 1500-shot windows).
 
-Readout-vs-physical attribution on the board (about 5 minutes): Stim windows of nine drift kinds are streamed in and the
-board's decisions are compared with the float classifier:
+Readout-vs-physical attribution on the board (about 5 minutes): at two readout-error levels the board records 6 healthy
+reference windows, then Stim windows of nine drift kinds are streamed in and the board's decisions are compared with the float
+classifier:
 ```
 python board_host.py attribution --out-dir results/board_attribution
 ```

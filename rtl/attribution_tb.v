@@ -1,34 +1,38 @@
 // attribution_tb.v -- file-driven testbench for attribution.v, used by rtl/validate_attribution_rtl.py.
 // stimulus.txt, one operation per line:
-//   c <addr> <data hex>      configuration write
+//   c <addr> <data hex>      configuration write (0 bias, 1 af, 2 at)
 //   s <shots>                set cfg_win_shots and pulse start (det_valid low)
 //   b <word hex> <gap>       one beat, then <gap> idle clocks
 //   w <clocks>               idle
-// response.txt: one line per result "F T R score readout" (T and score in two's-complement hex), then "overrun <0|1> clocks <n>".
+// response.txt: one line per result "ref F T dF dT score readout" (T, dF, dT, score in two's-complement hex),
+// then "overrun <0|1> clocks <n>".
 `timescale 1ns/1ps
 module attribution_tb;
     reg clk = 0, rst_n = 0;
     always #5 clk = ~clk;
     reg  [15:0] win = 16'd1;
     reg         we = 0, start = 0, dv = 0;
-    reg  [4:0]  addr = 0;
+    reg  [1:0]  addr = 0;
     reg  [63:0] data = 0;
     reg  [23:0] bits = 0;
-    wire        rv, ro, busy, ov;
+    wire        rv, rr, ro, rdone, busy, ov;
     wire [22:0] F;
     wire signed [39:0] T;
-    wire [36:0] R;
+    wire signed [26:0] dF;
+    wire signed [43:0] dT;
     wire signed [79:0] S;
     attribution dut (.clk(clk), .rst_n(rst_n), .cfg_win_shots(win), .cfg_we(we), .cfg_addr(addr), .cfg_data(data), .start(start),
-                     .det_valid(dv), .det_bits(bits), .res_valid(rv), .res_F(F), .res_T(T), .res_R(R), .res_score(S),
-                     .res_readout(ro), .busy(busy), .overrun(ov));
+                     .det_valid(dv), .det_bits(bits), .res_valid(rv), .res_ref(rr), .res_F(F), .res_T(T), .res_dF(dF), .res_dT(dT),
+                     .res_score(S), .res_readout(ro), .ref_done(rdone), .busy(busy), .overrun(ov));
     integer fo, fi, r, n, gap, cycles = 0;
     reg [7:0] op;
     reg [63:0] v;
     always @(posedge clk) begin
         cycles <= cycles + 1;
-        if (rv) $fwrite(fo, "%0d %h %0d %h %0d\n", F, T, R, S, ro);
-        if (rst_n && ((^F === 1'bx) && rv)) $display("X on output");
+        if (rv) begin
+            $fwrite(fo, "%0d %0d %h %h %h %h %0d\n", rr, F, T, dF, dT, S, ro);
+            if ((^{F, T, dF, dT, S, ro, rr}) === 1'bx) $display("X on output");
+        end
     end
     initial begin
         fi = $fopen("stimulus.txt", "r");

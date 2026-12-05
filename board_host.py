@@ -10,8 +10,9 @@ checked byte for byte against the bit-exact model (rtl/board_model.py); a mismat
   python board_host.py check --out-dir DIR       press BTN0 when asked; then every protocol case and a short closed loop are
                                                  compared with the model (bit-exactness on the hardware)
   python board_host.py attribution --out-dir DIR
-                                                 readout-vs-physical attribution on the board: Stim windows of every drift kind
-                                                 streamed in, the board's decisions compared with the float classifier
+                                                 readout-vs-physical attribution on the board, calibrated against 6 reference
+                                                 windows at two readout-error levels: Stim windows of every drift kind streamed
+                                                 in, the board's decisions compared with the float classifier
   python board_host.py loop --scenario real_q1 --out-dir DIR
                                                  closed loop on one drift scenario: the arms are run one after another on the
                                                  board, and the same scenario is run in software (ler_comparison.run) for the
@@ -290,9 +291,9 @@ def attr_config(shots):
     import attribution_model as am
     c = json.load(open(ATTR_CFG))
     f = c["float_classifier"]
-    coef, _ = am.quantize_classifier(f["w"], f["b"], f["mean"], f["scale"], shots, c["s"])
-    am.check_ranges(shots, c["M"], coef)
-    return c["M"], coef
+    coef, _ = am.quantize_classifier(f["w"], f["b"], f["mean"], f["scale"], shots)
+    am.check_ranges(shots, coef)
+    return coef
 
 
 def run_arm(board, arm, data, cfg, seed, hw0, hws, matcher, etas, n_steps, log, win):
@@ -330,10 +331,13 @@ def run_arm(board, arm, data, cfg, seed, hw0, hws, matcher, etas, n_steps, log, 
         st = board.do(bm.cmd_det_data(bm.pack_events(det.reshape(-1))))
         return det, obs[:, 0], float(flip.mean()), (st[0] if st else 0)
 
-    for c in bm.attr_config_cmds(*attr_config(win), win):   # attribution over the same windows as the monitor
-        board.do(c, "A")
-    board.do(bm.cmd_det_start(beats), "S")         # 'S' first: then the reply to 'C' does not depend on the previous arm
+    # 'S' then 'C' first, so that no reply depends on earlier commands (a previous arm, check or attribution run);
+    # then the attribution settings, then 'S' again to start the monitor and the attribution with them
+    board.do(bm.cmd_det_start(beats), "S")
     board.do(config(f0, f1), "C")
+    for c in bm.attr_config_cmds(attr_config(win), win):   # attribution over the same windows as the monitor
+        board.do(c, "A")
+    board.do(bm.cmd_det_start(beats), "S")
     s0 = data["steps"][0]
     smp, rng = hw0.circ.compile_sampler(seed=40_000 + seed), np.random.default_rng(40_000 + seed)
     for _ in range(v5.K_REF):                       # reference windows right after calibration, as in v5.reference_windows
@@ -363,7 +367,8 @@ def run_arm(board, arm, data, cfg, seed, hw0, hws, matcher, etas, n_steps, log, 
                         fire=float(det.mean()), window_count=rec.get("win_count", ""), armed=st >> 3 & 1, alarm=st >> 4 & 1,
                         updates=upd, recalibrated=recal, eta_used=rec.get("eta_used", ""), update_clocks=rec.get("update_clocks", ""),
                         overflow=rec.get("overflow", ""), attr_readout=rec.get("attr_readout", ""), attr_score=rec.get("attr_score", ""),
-                        attr_windows=rec.get("attr_windows", ""), board_timestamp=rec.get("timestamp", ""),
+                        attr_windows=rec.get("attr_windows", ""), attr_ref=rec.get("attr_ref", ""),
+                        board_timestamp=rec.get("timestamp", ""),
                         host_seconds=round(time.perf_counter() - t0, 4)))
 
 
@@ -459,15 +464,15 @@ def cmd_loop(a):
 
 
 def cmd_attribution(a):
-    """Readout-vs-physical attribution on the board: Stim windows of every drift kind (the held-out test conditions of
-    rtl/validate_attribution_model.py) streamed into the board; the board's decision and score for each window are compared
-    with the float classifier on the same windows and checked against the bit-exact model."""
+    """Readout-vs-physical attribution on the board, calibrated: at each readout-error level (multiples of e0 = 1%, e1 = 2%)
+    the board records 6 healthy reference windows, then Stim windows of every drift kind (held-out levels of
+    rtl/validate_attribution_model.py) are streamed in. The board's decision and score for each window are compared with the
+    float classifier on the same windows and checked against the bit-exact model."""
     import attribution_model as am
     from sklearn.metrics import roc_auc_score
     sys.path.insert(0, os.path.join(HERE, "rtl"))
-    from attribution_heldout import PHYSICAL, READOUT, Source
-    from drift_framework import features
-    from validate_attribution_model import read_sizes
+    from attribution_heldout import PHYSICAL, READOUT
+    from validate_attribution_model import Src, read_sizes
     names = ["attribution_board.md", "attribution_board.csv", "attribution_board.json"]
     os.makedirs(a.out_dir, exist_ok=True)
     if any(os.path.exists(os.path.join(a.out_dir, n)) for n in names) and not a.force:
@@ -475,68 +480,86 @@ def cmd_attribution(a):
     cfg = json.load(open(ATTR_CFG))
     fc = cfg["float_classifier"]
     w, b, mu, sd = (np.asarray(fc[k], float) for k in ("w", "b", "mean", "scale"))
-    ref = np.asarray(cfg["ref_per_ancilla"])
     sizes = read_sizes(os.path.join(HERE, "results", "attribution_heldout", "attribution_heldout.md"))
-    pairs, anc, _, lay = am.layout()
+    pairs, _, _, _ = am.layout()
     link = open_link(a)
     mhz = clock_mhz(link)
     board = Board(link)
-    M, coef = attr_config(a.win)
+    coef = attr_config(a.win)
     # 'S' and 'C' first, so that the board's state no longer depends on earlier commands (e.g. a previous check run)
     board.do(bm.cmd_det_start(a.win * am.BEATS), "S")
     inv, prior = rm.constants(0.01, 0.3)
     board.do(bm.cmd_config(rm.centroid_to_fix(-0.3), rm.centroid_to_fix(0.3), inv, prior, 0, 0, False, 1), "C")
-    for c in bm.attr_config_cmds(M, coef, a.win):
+    for c in bm.attr_config_cmds(coef, a.win):
         board.do(c, "A")
-    board.do(bm.cmd_det_start(a.win * am.BEATS), "S")
-    print(f"board on {link.port}, clock {mhz:.2f} MHz; {len(READOUT + PHYSICAL)} kinds x {len(a.levels)} levels x {a.n_win} windows "
-          f"of {a.win} shots", flush=True)
+    print(f"board on {link.port}, clock {mhz:.2f} MHz; readout-error levels {a.bases}; {len(READOUT + PHYSICAL)} kinds x {len(a.levels)} "
+          f"levels x {a.n_win} windows of {a.win} shots each", flush=True)
     rows, t0 = [], time.time()
-    for ki, kind in enumerate(READOUT + PHYSICAL):
-        for li, lev in enumerate(a.levels):
-            src = Source(5, 0.001, kind, sizes[(kind, lev)], 7_000_000 + a.win + 1000 * ki + 10 * li)
-            for j in range(a.n_win):
-                det = src.window(a.win)
-                board.do(bm.cmd_det_data(am.beats_of(det)), "D")
-                r = board.record() or {}
-                f = features(det, lay, ref)
-                x = (np.array([f["fire_rate"], f["tcorr"], f["asym"]]) - mu) / sd
-                pf = 1 / (1 + np.exp(-(b + float(w @ x))))
-                rows.append(dict(kind=kind, level=lev, window=j, readout_drift=int(kind in READOUT), board_readout=r.get("attr_readout", ""),
-                                 board_score=r.get("attr_score", ""), F=r.get("attr_F", ""), T=r.get("attr_T", ""), R=r.get("attr_R", ""),
-                                 float_probability=round(pf, 6), float_readout=int(pf >= 0.5)))
-            print(f"  {kind:10s} +{100 * lev:.0f}%  board says readout in {sum(x['board_readout'] for x in rows[-a.n_win:])}/{a.n_win}  "
-                  f"mismatches so far {board.mismatches}  ({time.time() - t0:.0f} s)", flush=True)
+    send = lambda det: board.do(bm.cmd_det_data(am.beats_of(det)), "D")
+    for bi, base in enumerate(a.bases):
+        board.do(bm.cmd_det_start(a.win * am.BEATS), "S")       # new reference for this readout-error level
+        h = Src("healthy", 0.0, 7_999_000 + bi, base)
+        Fs = Ts = 0
+        for _ in range(am.K_REF):
+            det = h.window(a.win)
+            send(det)
+            F, T = am.features_int(det, pairs)
+            Fs, Ts = Fs + F, Ts + T
+        r = board.record() or {}
+        if not r.get("attr_ref_done"):
+            print("  warning: the board does not report its reference as complete", flush=True)
+        for ki, kind in enumerate(READOUT + PHYSICAL):
+            for li, lev in enumerate(a.levels):
+                src = Src(kind, sizes[(kind, lev)], 7_000_000 + a.win + 100_000 * bi + 1000 * ki + 10 * li, base)
+                for j in range(a.n_win):
+                    det = src.window(a.win)
+                    send(det)
+                    r = board.record() or {}
+                    F, T = am.features_int(det, pairs)
+                    x = (np.array(am.float_features(am.K_REF * F - Fs, am.K_REF * T - Ts, a.win)) - mu) / sd
+                    pf = 1 / (1 + np.exp(-(b + float(w @ x))))
+                    rows.append(dict(base=base, kind=kind, level=lev, window=j, readout_drift=int(kind in READOUT),
+                                     board_readout=r.get("attr_readout", ""), board_score=r.get("attr_score", ""), F=r.get("attr_F", ""),
+                                     T=r.get("attr_T", ""), dF=r.get("attr_dF", ""), dT=r.get("attr_dT", ""),
+                                     float_probability=round(pf, 6), float_readout=int(pf >= 0.5)))
+                print(f"  {base}x {kind:10s} +{100 * lev:.0f}%  board says readout in {sum(x['board_readout'] for x in rows[-a.n_win:])}/{a.n_win}  "
+                      f"mismatches so far {board.mismatches}  ({time.time() - t0:.0f} s)", flush=True)
     link.close()
     with open(os.path.join(a.out_dir, "attribution_board.csv"), "w", newline="") as fh:
         wr = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
         wr.writeheader()
         wr.writerows(rows)
-    res = {}
-    L = ["# Readout-vs-physical attribution on the board", "",
+    res = []
+    L = ["# Readout-vs-physical attribution on the board (calibrated against reference windows)", "",
          ("Model only (--sim), no hardware. " if a.sim else f"Arty A7-100T on {link.port}, board clock {mhz:.2f} MHz. ")
-         + f"Stim windows of {a.win} shots of each drift kind, tuned to fire-rate rises of {', '.join(f'+{100 * l:.0f}%' for l in a.levels)} "
-         "(drift sizes of attribution_heldout.py), streamed into the board as syndrome beats. The board computes the three features and "
-         "the integer classifier score (rtl/attribution.v); the float classifier (logistic regression of rtl/validate_attribution_model.py) "
-         "sees the same windows. Positive class = readout drift.", "",
+         + f"At each readout-error level (multiple of e0 = 1%, e1 = 2%) the board records 6 healthy reference windows; then Stim windows "
+         f"of {a.win} shots of each drift kind, tuned to fire-rate rises of {', '.join(f'+{100 * l:.0f}%' for l in a.levels)} (drift sizes of "
+         "attribution_heldout.py), are streamed in as syndrome beats. The board computes the rises in fire rate and round-to-round "
+         "correlation over its reference and the integer classifier score (rtl/attribution.v); the float classifier "
+         "(rtl/validate_attribution_model.py) sees the same windows and the same reference. Positive class = readout drift.", "",
          f"Board replies checked against the bit-exact model: {board.commands} commands, {board.mismatches} mismatches.", "",
-         "| test set | readout / physical windows | AUC board | AUC float | accuracy board | accuracy float | same decision |", "|---|---|---|---|---|---|---|"]
-    for label, phys in (("all kinds", PHYSICAL), ("without the reset-error kind", tuple(k for k in PHYSICAL if k != "reset"))):
-        x = [r for r in rows if r["kind"] in READOUT + phys]
-        y = np.array([r["readout_drift"] for r in x])
-        sb = np.array([float(r["board_score"]) for r in x])
-        db = np.array([r["board_readout"] for r in x])
-        pf = np.array([r["float_probability"] for r in x])
-        df = np.array([r["float_readout"] for r in x])
-        res[label] = dict(auc_board=roc_auc_score(y, sb), auc_float=roc_auc_score(y, pf), acc_board=float(np.mean(db == y)),
-                          acc_float=float(np.mean(df == y)), agreement=float(np.mean(db == df)), n_readout=int(y.sum()), n_physical=int((1 - y).sum()))
-        q = res[label]
-        L.append(f"| {label} | {q['n_readout']} / {q['n_physical']} | {q['auc_board']:.4f} | {q['auc_float']:.4f} | {q['acc_board']:.4f} | "
-                 f"{q['acc_float']:.4f} | {q['agreement']:.4f} |")
-    L += ["", "| kind | class | windows decided readout by the board |", "|---|---|---|"]
+         "| readout-error level | test set | readout / physical windows | AUC board | AUC float | accuracy board | accuracy float | same decision |",
+         "|---|---|---|---|---|---|---|---|"]
+    for base in a.bases:
+        for label, phys in (("all kinds", PHYSICAL), ("without reset", tuple(k for k in PHYSICAL if k != "reset"))):
+            x = [r for r in rows if r["base"] == base and r["kind"] in READOUT + phys]
+            y = np.array([r["readout_drift"] for r in x])
+            sb = np.array([float(r["board_score"]) for r in x])
+            db = np.array([r["board_readout"] for r in x])
+            pf = np.array([r["float_probability"] for r in x])
+            df = np.array([r["float_readout"] for r in x])
+            q = dict(base=base, set=label, auc_board=roc_auc_score(y, sb), auc_float=roc_auc_score(y, pf), acc_board=float(np.mean(db == y)),
+                     acc_float=float(np.mean(df == y)), agreement=float(np.mean(db == df)), n_readout=int(y.sum()), n_physical=int((1 - y).sum()))
+            res.append(q)
+            L.append(f"| {base}x | {label} | {q['n_readout']} / {q['n_physical']} | {q['auc_board']:.4f} | {q['auc_float']:.4f} | "
+                     f"{q['acc_board']:.4f} | {q['acc_float']:.4f} | {q['agreement']:.4f} |")
+    L += ["", "| kind | class | " + " | ".join(f"decided readout at {x}x" for x in a.bases) + " |", "|---|---|" + "---|" * len(a.bases)]
     for kind in READOUT + PHYSICAL:
-        x = [r for r in rows if r["kind"] == kind]
-        L.append(f"| {kind} | {'readout' if kind in READOUT else 'physical'} | {sum(r['board_readout'] for r in x)} / {len(x)} |")
+        cells = []
+        for base in a.bases:
+            x = [r for r in rows if r["kind"] == kind and r["base"] == base]
+            cells.append(f"{sum(r['board_readout'] for r in x)} / {len(x)}")
+        L.append(f"| {kind} | {'readout' if kind in READOUT else 'physical'} | " + " | ".join(cells) + " |")
     if board.first_mismatches:
         L += ["", "First mismatches:", ""] + [f"- {m}" for m in board.first_mismatches]
     open(os.path.join(a.out_dir, "attribution_board.md"), "w").write("\n".join(L) + "\n")
@@ -560,7 +583,8 @@ def main():
         if name == "attribution":
             p.add_argument("--out-dir", required=True)
             p.add_argument("--win", type=int, default=1500, help="shots per window")
-            p.add_argument("--n-win", type=int, default=20, help="windows per drift kind and level")
+            p.add_argument("--n-win", type=int, default=15, help="windows per drift kind, level and readout-error level")
+            p.add_argument("--bases", nargs="+", type=float, default=[1.0, 2.0], help="readout-error levels (x e0 = 1%%, e1 = 2%%)")
             p.add_argument("--levels", nargs="+", type=float, default=[0.3, 0.6, 1.5, 2.5], help="fire-rate rises (held-out levels)")
             p.add_argument("--force", action="store_true")
         if name == "loop":

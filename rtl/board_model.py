@@ -3,13 +3,15 @@ board_model.py -- the UART protocol of rtl/board_top.v and a bit-exact model of 
 (discriminator_model, detector_model, recentre_model). Used by rtl/validate_board.py; the command builders and the record parser
 are also what a host program needs to talk to the real board.
 
-The record returned by 'R' (69 bytes, little-endian):
+The record returned by 'R' (74 bytes, little-endian):
     [0] 0x52  [1] status  [2:14] c0i c0q c1i c1q (signed 24)  [14:20] a b c (signed 16)  [20:23] last window count
     [23:27] threshold (0 until the reference is done)  [27:29] windows since 'S'  [29:31] updates since 'C'
     [31:33] eta of the latest point taken  [33:35] clocks of the latest load or update  [35:37] points in the current batch
     [37:43] clocks since reset
-    [43] attribution flags (bit 0 latest window decided readout, bit 1 a result exists since 'S', bit 2 overrun)
-    [44:46] attribution windows since 'S'  [46:49] F  [49:54] T (signed 40)  [54:59] R  [59:69] score (signed 80)
+    [43] attribution flags (bit 0 latest window decided readout, bit 1 a result exists since 'S', bit 2 overrun,
+         bit 3 latest window was a reference window, bit 4 reference complete)
+    [44:46] attribution windows since 'S'  [46:49] F  [49:54] T (signed 40)  [54:58] dF (signed)  [58:64] dT (signed)
+    [64:74] score (signed 80)
 Fields [33:35] and [37:43] are timing measurements; the model returns zeros there and comparisons skip them.
 """
 import numpy as np
@@ -19,7 +21,7 @@ import detector_model as dt
 import discriminator_model as dm
 import recentre_model as rm
 
-RECORD_LEN = 69
+RECORD_LEN = 74
 TIMING_BYTES = list(range(33, 35)) + list(range(37, 43))
 LANES = 24
 
@@ -63,14 +65,13 @@ def cmd_read():
 
 
 def cmd_attr(addr, value):
-    """Attribution configuration: addr 0-23 M_k, 24 bias, 25 af, 26 at, 27 ar, 28 window length in shots."""
+    """Attribution configuration: addr 0 bias, 1 af, 2 at, 3 window length in shots."""
     return b"A" + le(addr, 1) + le(value, 8)
 
 
-def attr_config_cmds(M, coef, shots):
-    bias, af, at, ar = coef
-    return [cmd_attr(k, int(m)) for k, m in enumerate(M)] + [cmd_attr(24, bias), cmd_attr(25, af), cmd_attr(26, at), cmd_attr(27, ar),
-                                                              cmd_attr(28, shots)]
+def attr_config_cmds(coef, shots):
+    bias, af, at = coef
+    return [cmd_attr(0, bias), cmd_attr(1, af), cmd_attr(2, at), cmd_attr(3, shots)]
 
 
 def pack_events(bits):
@@ -93,8 +94,9 @@ def parse_record(r):
                 c0=(s(2, 5), s(5, 8)), c1=(s(8, 11), s(11, 14)), coef=(s(14, 16), s(16, 18), s(18, 20)),
                 win_count=u(20, 23), threshold=u(23, 27), windows=u(27, 29), updates=u(29, 31), eta_used=u(31, 33),
                 update_clocks=u(33, 35), n_seen=u(35, 37), timestamp=u(37, 43),
-                attr_readout=r[43] & 1, attr_have=r[43] >> 1 & 1, attr_overrun=r[43] >> 2 & 1, attr_windows=u(44, 46),
-                attr_F=u(46, 49), attr_T=s(49, 54), attr_R=u(54, 59), attr_score=s(59, 69))
+                attr_readout=r[43] & 1, attr_have=r[43] >> 1 & 1, attr_overrun=r[43] >> 2 & 1, attr_ref=r[43] >> 3 & 1,
+                attr_ref_done=r[43] >> 4 & 1, attr_windows=u(44, 46), attr_F=u(46, 49), attr_T=s(49, 54), attr_dF=s(54, 58),
+                attr_dT=s(58, 64), attr_score=s(64, 74))
 
 
 _LAYOUT = None
@@ -104,7 +106,7 @@ def _layout():
     global _LAYOUT
     if _LAYOUT is None:
         pairs, anc, _, _ = am.layout()
-        _LAYOUT = (pairs, anc)
+        _LAYOUT = (pairs, anc)              # only pairs is used
     return _LAYOUT
 
 
@@ -120,14 +122,14 @@ class BoardModel:
         self.buf, self.updates, self.eta_used = [], 0, 0
         self.win_beats = 0
         self.det, self.acc, self.beat = None, 0, 0
-        self.attr_M, self.attr_coef, self.attr_n = [0] * am.N_ANC, [0, 0, 0, 0], 0
+        self.attr_coef, self.attr_n = [0, 0, 0], 0
         self.attr_words = []
         self._clear_attr()
         self._clear_windows()
 
     def _clear_attr(self):
-        self.attr = dict(readout=0, have=0, windows=0, F=0, T=0, R=0, score=0)
-        self.attr_words = []
+        self.attr = dict(readout=0, have=0, windows=0, ref=0, F=0, T=0, dF=0, dT=0, score=0)
+        self.attr_words, self.attr_k, self.attr_Fs, self.attr_Ts = [], 0, 0, 0
 
     def _attr_beat(self, word):
         if self.det is None or self.attr_n == 0:
@@ -136,9 +138,18 @@ class BoardModel:
         if len(self.attr_words) == am.BEATS * self.attr_n:
             w = np.array(self.attr_words, np.int64)
             det = ((w[:, None] >> np.arange(am.LANES)) & 1).reshape(self.attr_n, am.DETS)
-            F, T, R = am.features_int(det, self.attr_M, *_layout())
-            sc = am.score_int(F, T, R, tuple(self.attr_coef))
-            self.attr = dict(readout=int(sc >= 0), have=1, windows=self.attr["windows"] + 1, F=F, T=T, R=R, score=sc)
+            F, T = am.features_int(det, _layout()[0])
+            if self.attr_k < am.K_REF:
+                self.attr_k += 1
+                self.attr_Fs += F
+                self.attr_Ts += T
+                r = dict(ref=1, dF=0, dT=0, score=0, readout=0)
+            else:
+                dF, dT = am.K_REF * F - self.attr_Fs, am.K_REF * T - self.attr_Ts
+                bias, af, at = self.attr_coef
+                sc = bias + af * dF + at * dT
+                r = dict(ref=0, dF=dF, dT=dT, score=sc, readout=int(sc >= 0))
+            self.attr = dict(r, have=1, windows=self.attr["windows"] + 1, F=F, T=T)
             self.attr_words = []
 
     def _clear_windows(self):
@@ -228,14 +239,12 @@ class BoardModel:
             return bytes([self.status(), done & 0xFF])
         if k == b"A":
             addr, v = body[0], int.from_bytes(body[1:9], "little")
-            if addr < 24:
-                self.attr_M[addr] = v & 0xFFF
-            elif addr == 24:
+            if addr == 0:
                 self.attr_coef[0] = v - (1 << 64) if v >> 63 else v
-            elif addr < 28:
+            elif addr < 3:
                 v &= 0xFFFFFFFF
-                self.attr_coef[addr - 24] = v - (1 << 32) if v >> 31 else v
-            elif addr == 28:
+                self.attr_coef[addr] = v - (1 << 32) if v >> 31 else v
+            elif addr == 3:
                 self.attr_n = v & 0xFFFF
             else:
                 return b"\xee"
@@ -247,8 +256,8 @@ class BoardModel:
             return (b"\x52" + bytes([self.status()]) + b"".join(f(v, 3) for v in (*self.c[0], *self.c[1]))
                     + b"".join(f(v, 2) for v in self.coef) + f(self.count, 3) + f(th, 4) + f(self.windows, 2)
                     + f(self.updates, 2) + f(self.eta_used, 2) + f(0, 2) + f(len(self.buf), 2) + f(0, 6)
-                    + bytes([at["readout"] | at["have"] << 1]) + f(at["windows"], 2) + f(at["F"], 3) + f(at["T"], 5) + f(at["R"], 5)
-                    + f(at["score"], 10))
+                    + bytes([at["readout"] | at["have"] << 1 | at["ref"] << 3 | int(self.attr_k == am.K_REF) << 4])
+                    + f(at["windows"], 2) + f(at["F"], 3) + f(at["T"], 5) + f(at["dF"], 4) + f(at["dT"], 6) + f(at["score"], 10))
         return b"\xee"
 
     def timeout(self):

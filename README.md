@@ -16,7 +16,8 @@ board-in-the-loop runs (`board_host.py`, see `BOARD.md`). The design built in Vi
 100 MHz and has run on an Arty A7-100T: every board reply matched the bit-exact model, closed loop on simulated and replayed
 real drift against frozen and periodic-recalibration baselines (`results/board_loop/README.md`).
 
-Readout-vs-physical attribution is implemented in RTL (`rtl/attribution.v`), bit-exact with its integer model in simulation.
+Readout-vs-physical attribution is implemented in RTL (`rtl/attribution.v`): the rises in fire rate and round-to-round
+correlation over 6 reference windows recorded at the start, scored by an integer logistic regression, bit-exact with its model.
 
 Not done: RFSoC synthesis, hardware syndromes (the board's decisions are applied to Stim-generated syndromes), twelve-week
 dataset.
@@ -60,12 +61,12 @@ Run everything from the repo root.
 | Drift monitor RTL vs bit-exact model (not in the HiPC paper) | `rtl/validate_detector.py` (needs Icarus Verilog) | `results/detector_rtl_v1_validation/` (current RTL, no DSP multipliers); `results/detector_rtl_validation/` (earlier v0) |
 | Re-centring RTL vs bit-exact model, incl. all 149 snapshots (not in the HiPC paper) | `rtl/validate_recentre_rtl.py` (needs Icarus Verilog) | `results/recentre_rtl_validation/` |
 | Whole board design through its serial pins vs model, incl. a closed loop (not in the HiPC paper) | `rtl/validate_board.py` (needs Icarus Verilog) | `results/board_rtl_validation/` |
-| Integer attribution vs the float classifier: AUC and decisions on held-out drift kinds (not in the HiPC paper) | `rtl/validate_attribution_model.py` | `results/attribution_fixed_point/` |
+| Calibrated integer attribution vs the float classifier: AUC on held-out drift kinds at five readout-error levels, and the closed loop (not in the HiPC paper) | `rtl/validate_attribution_model.py` | `results/attribution_fixed_point/` |
 | Attribution RTL vs bit-exact model (not in the HiPC paper) | `rtl/validate_attribution_rtl.py` (needs Icarus Verilog) | `results/attribution_rtl_validation/` |
 | Vivado build of the board design: timing and resources, also per block out of context (not in the HiPC paper) | `rtl/build.tcl`, `rtl/synth_blocks.tcl` (Vivado) | `results/board_vivado/` |
 | Arty A7-100T: every reply vs the model (not in the HiPC paper) | `board_host.py check` (board) | `results/board_check/` |
 | Arty A7-100T closed loop: LER, recovery, detection latency, update time (not in the HiPC paper) | `board_host.py loop` (board), then `board_results_report.py` | `results/board_loop/` |
-| Arty A7-100T readout-vs-physical attribution (not in the HiPC paper) | `board_host.py attribution` (board) | `results/board_attribution/` |
+| Arty A7-100T readout-vs-physical attribution at two readout-error levels (not in the HiPC paper) | `board_host.py attribution` (board) | `results/board_attribution/` |
 | Fixed-point boundary update vs float EM step (not in the HiPC paper) | `rtl/validate_recentre.py` | `results/recentre_model_check/` |
 | Attribution ROC figure (single column) | `attribution_heldout.py --roc-points`, then `roc_figure.py results/attribution_heldout` | `results/attribution_heldout/roc_figure_w250.pdf` |
 | Label-free per-sample SGD vs batch EM (mechanism b, software model, misassignment only) | `sgd_boundary.py` | `results/sgd_boundary/` |

@@ -1,29 +1,174 @@
 {
- "results": {
-  "all held-out conditions": {
-   "n_readout": 1800,
-   "n_physical": 3600,
-   "auc_float": 0.8978555555555555,
-   "auc_int": 0.8978560185185186,
-   "acc_float": 0.882962962962963,
-   "acc_int": 0.882962962962963,
-   "decision_agreement": 1.0
+ "heldout": [
+  {
+   "base": 0.5,
+   "set": "all kinds",
+   "n_readout": 360,
+   "n_physical": 720,
+   "auc_float": 0.889741512345679,
+   "auc_int": 0.889741512345679,
+   "acc_float": 0.8888888888888888,
+   "acc_int": 0.8888888888888888,
+   "agreement": 1.0
   },
-  "without the reset-error kind": {
-   "n_readout": 1800,
-   "n_physical": 3000,
+  {
+   "base": 0.5,
+   "set": "without reset",
+   "n_readout": 360,
+   "n_physical": 600,
    "auc_float": 1.0,
    "auc_int": 1.0,
-   "acc_float": 0.9933333333333333,
-   "acc_int": 0.9933333333333333,
-   "decision_agreement": 1.0
+   "acc_float": 1.0,
+   "acc_int": 1.0,
+   "agreement": 1.0
+  },
+  {
+   "base": 1.0,
+   "set": "all kinds",
+   "n_readout": 360,
+   "n_physical": 720,
+   "auc_float": 0.8935570987654321,
+   "auc_int": 0.8935570987654321,
+   "acc_float": 0.8888888888888888,
+   "acc_int": 0.8888888888888888,
+   "agreement": 1.0
+  },
+  {
+   "base": 1.0,
+   "set": "without reset",
+   "n_readout": 360,
+   "n_physical": 600,
+   "auc_float": 1.0,
+   "auc_int": 1.0,
+   "acc_float": 1.0,
+   "acc_int": 1.0,
+   "agreement": 1.0
+  },
+  {
+   "base": 1.5,
+   "set": "all kinds",
+   "n_readout": 360,
+   "n_physical": 720,
+   "auc_float": 0.901496913580247,
+   "auc_int": 0.901496913580247,
+   "acc_float": 0.8648148148148148,
+   "acc_int": 0.8648148148148148,
+   "agreement": 1.0
+  },
+  {
+   "base": 1.5,
+   "set": "without reset",
+   "n_readout": 360,
+   "n_physical": 600,
+   "auc_float": 0.999824074074074,
+   "auc_int": 0.999824074074074,
+   "acc_float": 0.9729166666666667,
+   "acc_int": 0.9729166666666667,
+   "agreement": 1.0
+  },
+  {
+   "base": 2.0,
+   "set": "all kinds",
+   "n_readout": 360,
+   "n_physical": 720,
+   "auc_float": 0.8880246913580248,
+   "auc_int": 0.8880246913580248,
+   "acc_float": 0.8537037037037037,
+   "acc_int": 0.8537037037037037,
+   "agreement": 1.0
+  },
+  {
+   "base": 2.0,
+   "set": "without reset",
+   "n_readout": 360,
+   "n_physical": 600,
+   "auc_float": 0.9882685185185185,
+   "auc_int": 0.9882685185185185,
+   "acc_float": 0.9604166666666667,
+   "acc_int": 0.9604166666666667,
+   "agreement": 1.0
+  },
+  {
+   "base": 3.0,
+   "set": "all kinds",
+   "n_readout": 360,
+   "n_physical": 720,
+   "auc_float": 0.8206442901234567,
+   "auc_int": 0.8206442901234567,
+   "acc_float": 0.762962962962963,
+   "acc_int": 0.762962962962963,
+   "agreement": 1.0
+  },
+  {
+   "base": 3.0,
+   "set": "without reset",
+   "n_readout": 360,
+   "n_physical": 600,
+   "auc_float": 0.9130092592592592,
+   "auc_int": 0.9130092592592592,
+   "acc_float": 0.8583333333333333,
+   "acc_int": 0.8583333333333333,
+   "agreement": 1.0
   }
- },
- "feature_errors": {
-  "fire_max_abs": 2.7755575615628914e-17,
-  "tcorr_max_abs": 1.3877787807814457e-17,
-  "asym_max_rel": 0.0008844695207818793
- },
- "cmd": "rtl/validate_attribution_model.py --out-dir results/attribution_fixed_point --force",
- "seconds": 34
+ ],
+ "closed_loop": [
+  {
+   "scenario": "quiet_q1",
+   "windows": 43,
+   "alarmed": 0,
+   "alarmed_readout": 0,
+   "quiet_readout": 0
+  },
+  {
+   "scenario": "step_q1",
+   "windows": 43,
+   "alarmed": 29,
+   "alarmed_readout": 29,
+   "quiet_readout": 0
+  },
+  {
+   "scenario": "slow_q1",
+   "windows": 43,
+   "alarmed": 26,
+   "alarmed_readout": 26,
+   "quiet_readout": 7
+  },
+  {
+   "scenario": "physical_quiet_q1",
+   "windows": 43,
+   "alarmed": 2,
+   "alarmed_readout": 0,
+   "quiet_readout": 0
+  },
+  {
+   "scenario": "step_physical_q1",
+   "windows": 43,
+   "alarmed": 29,
+   "alarmed_readout": 29,
+   "quiet_readout": 0
+  },
+  {
+   "scenario": "real_q0",
+   "windows": 149,
+   "alarmed": 131,
+   "alarmed_readout": 131,
+   "quiet_readout": 10
+  },
+  {
+   "scenario": "real_q1",
+   "windows": 149,
+   "alarmed": 15,
+   "alarmed_readout": 15,
+   "quiet_readout": 7
+  },
+  {
+   "scenario": "real_q2",
+   "windows": 149,
+   "alarmed": 18,
+   "alarmed_readout": 18,
+   "quiet_readout": 34
+  }
+ ],
+ "cmd": "rtl/validate_attribution_model.py --out-dir results/attribution_fixed_point",
+ "seconds": 51
 }

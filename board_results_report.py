@@ -73,7 +73,7 @@ def main():
           "Software = `ler_comparison.run` on the same scenario, seed and Stim outcomes (frozen, periodic_24h, em_pi_fast_lag, "
           "gated_v5_lag). Seed = `--seed-index` (seed 200 + index). Alarms = windows in which the board's monitor alarmed.", "",
           "| scenario | seed | arm | errors / shots | board LER (%) [95% CI] | software LER (%) | alarms |", "|---|---|---|---|---|---|---|"]
-    by = {scen(c): n for n, (r, c, a) in runs.items() if scen(c)[2] == 1500 and not n.endswith("_short2")}
+    by = {scen(c): n for n, (r, c, a) in runs.items() if scen(c)[2] == 1500 and not n.endswith(("_short2", "_attribution"))}
     for key in sorted(by, key=lambda k: (ORDER.index(k[0]) if k[0] in ORDER else 99, k[1])):
         name = by[key]
         rows, cfg, arms = runs[name]
@@ -126,6 +126,18 @@ def main():
             before = sum(1 for i in s["alarms"] if i < onset)
             L.append(f"| {n} | {scen(cfg)[1]} | {win} | {win * ROUNDS_PER_SHOT} | {first} | {before} | {'yes' if first == onset else 'no'} |")
         L.append("")
+    withattr = [(n, r) for n, r in runs.items() if n.endswith("_attribution")]
+    if withattr:
+        L += ["## Attribution in the closed loop", "",
+              "Runs on the bitstream with the calibrated attribution: windows in which the monitor alarmed, and how many of them the "
+              "attribution called readout drift (the attribution is read only when the monitor alarms).", "",
+              "| run | arm | alarmed windows | called readout | called physical |", "|---|---|---|---|---|"]
+        for n, (rows, cfg, arms) in sorted(withattr):
+            for arm in arms:
+                x = [r for r in rows if r["arm"] == arm and r["alarm"] == "1"]
+                k = sum(int(r["attr_readout"]) for r in x)
+                L.append(f"| {n} | {arm} | {len(x)} | {k} | {len(x) - k} |")
+        L.append("")
     blocks = os.path.join(os.path.dirname(a.dir), "board_vivado", "blocks", "blocks_summary.txt")
     if os.path.exists(blocks):
         txt = open(blocks).read().strip().split("\n")
@@ -140,9 +152,10 @@ def main():
           "window before the monitor had finished squaring its count, so the 'reference done' status bit read 0. `rtl/board_top.v` now "
           "waits for the monitor's `busy` output; all runs here are on the corrected bitstream (the short run was repeated as "
           "real_q1_short2).",
-          "- The closed-loop runs here used the bitstream before the attribution block was added; the classifier, monitor and "
-          "re-centring logic are unchanged in the final bitstream, which passed the hardware check (`results/board_check/`) and ran the "
-          "attribution test (`results/board_attribution/`). `results/board_vivado/` holds the reports of the final bitstream.",
+          "- The closed-loop runs without the `_attribution` suffix used earlier bitstreams (before the calibrated attribution); "
+          "the `_attribution` runs used the final one. The classifier, monitor and re-centring source files are unchanged, and "
+          "the final bitstream passed the hardware check (`results/board_check/`) and ran the attribution test "
+          "(`results/board_attribution/`). `results/board_vivado/` holds the reports of the final bitstream.",
           "- Vivado reports of this bitstream: `results/board_vivado/` (host name removed).",
           "- The laptop ran the code from a ZIP download, so `git_commit` in run_config.json is empty."]
     out = os.path.join(a.dir, "README.md")

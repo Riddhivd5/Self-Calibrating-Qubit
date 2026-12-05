@@ -2,20 +2,23 @@
 // attribution.v  --  readout-vs-physical attribution of a drift from the
 // syndrome stream (d = 5 rotated memory circuit: 120 detectors per shot,
 // delivered as 5 beats of 24 detection events, the same beats the drift
-// monitor receives). Reference: rtl/attribution_model.py (bit-exact).
+// monitor receives), calibrated against reference windows.
+// Reference: rtl/attribution_model.py (bit-exact).
 //
 // Per window of cfg_win_shots shots it computes
 //   F = sum of per-detector counts                          (fire rate)
 //   T = N*B - sum over the 96 pairs of c_a*c_b              (round-to-round correlation)
-//   R = isqrt(24*sum h_k^2 - (sum h_k)^2), h_k = A_k*M_k    (per-ancilla asymmetry)
-//   score = bias + af*F + at*T + ar*R;  readout = (score >= 0)
+// The first 6 windows after start are the reference (sums Fs, Ts). Then
+//   dF = 6F - Fs, dT = 6T - Ts
+//   score = bias + af*dF + at*dT;  readout = (score >= 0)
+// Reference windows are reported with res_ref = 1, score 0, readout 0.
 //
 // Per-detector counts live in distributed RAM, double-buffered: the window
 // that has just ended is evaluated while the next one is counted.
 // Rules:
-//   * start (one clock, det_valid low) begins window 0; windows follow back to back
+//   * start (one clock, det_valid low) begins window 0 and a new reference
 //   * cfg_win_shots in 1..65535; change it and the configuration only while idle
-//   * the evaluation (about 4000 clocks) must end before the next window ends;
+//   * the evaluation (about 2500 clocks) must end before the next window ends;
 //     if not, `overrun` is set and that next result is not produced
 //   * beats of a shot arrive in order: detector 24*p + j is bit j of beat p
 // ============================================================================
@@ -27,38 +30,36 @@ module attribution (
     input  wire               rst_n,
     input  wire [15:0]        cfg_win_shots,
     input  wire               cfg_we,
-    input  wire [4:0]         cfg_addr,        // 0..23 M_k (12 bits), 24 bias (64), 25 af, 26 at, 27 ar (32, signed)
+    input  wire [1:0]         cfg_addr,        // 0 bias (64 bits, signed), 1 af, 2 at (32 bits, signed)
     input  wire [63:0]        cfg_data,
     input  wire               start,
     input  wire               det_valid,
     input  wire [23:0]        det_bits,
     output reg                res_valid,       // one clock per evaluated window
+    output reg                res_ref,         // this window was a reference window
     output reg  [22:0]        res_F,
     output reg  signed [39:0] res_T,
-    output reg  [36:0]        res_R,
+    output reg  signed [26:0] res_dF,
+    output reg  signed [43:0] res_dT,
     output reg  signed [79:0] res_score,
     output reg                res_readout,
+    output wire               ref_done,
     output wire               busy,
     output reg                overrun
 );
     `include "attr_layout.vh"
 
     // ---------------------------------------------------------------- configuration
-    reg [11:0]        Mk [0:23];
     reg signed [63:0] bias;
-    reg signed [31:0] af, at, ar;
-    integer q;
+    reg signed [31:0] af, at;
     always @(posedge clk) begin
         if (!rst_n) begin
-            for (q = 0; q < 24; q = q + 1) Mk[q] <= 12'd0;
-            bias <= 0; af <= 0; at <= 0; ar <= 0;
+            bias <= 0; af <= 0; at <= 0;
         end else if (cfg_we) begin
-            if (cfg_addr < 5'd24) Mk[cfg_addr] <= cfg_data[11:0];
-            else case (cfg_addr)
-                5'd24: bias <= cfg_data;
-                5'd25: af   <= cfg_data[31:0];
-                5'd26: at   <= cfg_data[31:0];
-                5'd27: ar   <= cfg_data[31:0];
+            case (cfg_addr)
+                2'd0: bias <= cfg_data;
+                2'd1: af   <= cfg_data[31:0];
+                2'd2: at   <= cfg_data[31:0];
                 default: ;
             endcase
         end
@@ -145,7 +146,7 @@ module attribution (
         end
     end
 
-    // ---------------------------------------------------------------- serial multiplier (unsigned 40 x 40 -> 80)
+    // ---------------------------------------------------------------- serial multiplier (unsigned 80 x 40 -> 80)
     // (stepped inside the evaluation block below: one bit of mp per clock until mp is zero)
     reg  [79:0] mc;
     reg  [39:0] mp;
@@ -153,49 +154,46 @@ module attribution (
     wire        mdone = (mp == 40'd0);
 
     // ---------------------------------------------------------------- evaluation
-    localparam E_IDLE = 5'd0, E_PA = 5'd1, E_PB = 5'd2, E_PM = 5'd3, E_PW = 5'd4, E_OR = 5'd5, E_OA = 5'd6,
-               E_HM = 5'd7, E_HW = 5'd8, E_SQ = 5'd9, E_SQW = 5'd10, E_H1 = 5'd11, E_H1W = 5'd12, E_NB = 5'd13,
-               E_NBW = 5'd14, E_V = 5'd15, E_RT = 5'd16, E_S1 = 5'd17, E_S1W = 5'd18, E_S2 = 5'd19, E_S2W = 5'd20,
-               E_S3 = 5'd21, E_S3W = 5'd22, E_OUT = 5'd23;
-    reg  [4:0]  st;
+    localparam E_IDLE = 4'd0, E_PA = 4'd1, E_PB = 4'd2, E_PM = 4'd3, E_PW = 4'd4, E_FR = 4'd5, E_FA = 4'd6,
+               E_NB = 4'd7, E_NBW = 4'd8, E_REF = 4'd9, E_S1 = 4'd10, E_S1W = 4'd11, E_S2 = 4'd12, E_S2W = 4'd13,
+               E_OUT = 4'd14;
+    reg  [3:0]  st;
     reg         bank_r;
-    reg  [6:0]  k;                                   // pair or entry index
+    reg  [6:0]  k;                                   // pair or detector index
     reg  [15:0] ca;
     reg  [22:0] B, F;
     reg  [38:0] S;
-    reg  [18:0] A;
-    reg  [4:0]  anc_cur;
-    reg         grp_last;
-    reg  [30:0] h;
-    reg  [35:0] H1;
-    reg  [66:0] H2;
-    reg  [73:0] V;                                   // one spare top bit for the two-bits-per-step square root
-    reg  [38:0] T_mag;                               // N*B, then |T|
-    reg         T_neg;
-    reg  [36:0] Rr;
-    reg  [39:0] rem;
-    reg  [5:0]  ri;
-    reg  signed [79:0] acc;
     reg  [15:0] n_win;
+    reg  signed [40:0] Tv;                           // T of this window
+    reg  [2:0]  kref;                                // reference windows seen
+    reg  [25:0] Fs;
+    reg  signed [42:0] Ts;
+    reg  signed [26:0] dF;
+    reg  signed [43:0] dT;
+    reg  signed [79:0] acc;
+    reg         is_ref;
 
-    assign busy = (st != E_IDLE);
+    assign busy     = (st != E_IDLE);
+    assign ref_done = (kref == 3'd6);
 
-    wire [13:0] ab_k  = pair_ab(k);
-    wire [12:0] ord_k = ord_entry(k);
+    wire [13:0] ab_k = pair_ab(k);
     // count of detector i of the evaluated bank: lane i % 24, address {bank_r, i / 24}
     function [2:0] beat_of;  input [6:0] i; beat_of = (i >= 7'd96) ? 3'd4 : (i >= 7'd72) ? 3'd3 : (i >= 7'd48) ? 3'd2 : (i >= 7'd24) ? 3'd1 : 3'd0; endfunction
     function [4:0] lane_of;  input [6:0] i; lane_of = i - 7'd24 * beat_of(i); endfunction
     reg  [4:0]  rlane;
     wire [15:0] cval = rd[rlane];
 
-    // signed product helper: magnitude of a 32-bit signed coefficient
     function [39:0] mag32; input signed [31:0] x; mag32 = x[31] ? {8'd0, -x} : {8'd0, x}; endfunction
+    wire        dF_neg = dF[26];
+    wire        dT_neg = dT[43];
+    wire [26:0] dF_mag = dF_neg ? -dF : dF;
+    wire [43:0] dT_mag = dT_neg ? -dT : dT;
 
     always @(posedge clk) begin
         if (!rst_n || start) begin
             st <= E_IDLE; res_valid <= 1'b0; overrun <= 1'b0; bank_r <= 0; k <= 0; raddr <= 0; rlane <= 0;
-            mc <= 0; mp <= 0; prod <= 0; res_F <= 0; res_T <= 0; res_R <= 0; res_score <= 0; res_readout <= 1'b0;
-            n_win <= cfg_win_shots;
+            mc <= 0; mp <= 0; prod <= 0; res_ref <= 1'b0; res_F <= 0; res_T <= 0; res_dF <= 0; res_dT <= 0; res_score <= 0;
+            res_readout <= 1'b0; n_win <= cfg_win_shots; kref <= 0; Fs <= 0; Ts <= 0; dF <= 0; dT <= 0; is_ref <= 1'b0;
         end else begin
             res_valid <= 1'b0;
             if (!mdone) begin                            // serial multiplier step (loads below take precedence)
@@ -208,7 +206,7 @@ module attribution (
                 E_IDLE: if (b_ready) begin
                     bank_r <= ~bank_w;                    // bank_w already points at the next window
                     B <= b_win; n_win <= cfg_win_shots;
-                    S <= 0; F <= 0; H1 <= 0; H2 <= 0; A <= 0; k <= 0; st <= E_PA;
+                    S <= 0; F <= 0; k <= 0; st <= E_PA;
                 end
                 // ---- sum over pairs of c_a * c_b
                 E_PA: begin raddr <= {bank_r, beat_of(ab_k[13:7])}; rlane <= lane_of(ab_k[13:7]); st <= E_PB; end
@@ -216,71 +214,46 @@ module attribution (
                 E_PM: begin mc <= {64'd0, ca}; mp <= {24'd0, cval}; prod <= 0; st <= E_PW; end
                 E_PW: if (mdone) begin
                     S <= S + prod[38:0];
-                    if (k == 7'd95) begin k <= 0; st <= E_OR; end
+                    if (k == 7'd95) begin k <= 0; st <= E_FR; end
                     else begin k <= k + 1'b1; st <= E_PA; end
                 end
-                // ---- per-ancilla sums A_k (detectors grouped by ancilla), F, h_k, sum h, sum h^2
-                E_OR: begin raddr <= {bank_r, beat_of(ord_k[6:0])}; rlane <= lane_of(ord_k[6:0]);
-                            anc_cur <= ord_k[11:7]; grp_last <= ord_k[12]; st <= E_OA; end
-                E_OA: begin
+                // ---- F = sum of the 120 counts
+                E_FR: begin raddr <= {bank_r, beat_of(k)}; rlane <= lane_of(k); st <= E_FA; end
+                E_FA: begin
                     F <= F + cval;
-                    if (grp_last) begin
-                        mc <= {61'd0, A + cval}; mp <= {28'd0, Mk[anc_cur]}; prod <= 0; A <= 0; st <= E_HM;
+                    if (k == 7'd119) begin mc <= {57'd0, B}; mp <= {24'd0, n_win}; prod <= 0; st <= E_NB; end
+                    else begin k <= k + 1'b1; st <= E_FR; end
+                end
+                E_NB: st <= E_NBW;                        // multiplier loaded last clock
+                E_NBW: if (mdone) begin
+                    Tv <= $signed({2'b00, prod[38:0]}) - $signed({2'b00, S});
+                    st <= E_REF;
+                end
+                // ---- reference windows, or the rises over the reference
+                E_REF: begin
+                    if (!ref_done) begin
+                        Fs <= Fs + F; Ts <= Ts + Tv; kref <= kref + 1'b1; is_ref <= 1'b1;
+                        dF <= 0; dT <= 0; acc <= 0; st <= E_OUT;
                     end else begin
-                        A <= A + cval; k <= k + 1'b1; st <= E_OR;
+                        dF <= $signed({1'b0, ({3'd0, F} << 2) + ({3'd0, F} << 1)}) - $signed({1'b0, Fs});
+                        dT <= (Tv <<< 2) + (Tv <<< 1) - Ts;
+                        is_ref <= 1'b0; st <= E_S1;
                     end
                 end
-                E_HM: st <= E_HW;                         // multiplier loaded last clock
-                E_HW: if (mdone) begin
-                    h <= prod[30:0]; H1 <= H1 + prod[30:0];
-                    mc <= {49'd0, prod[30:0]}; mp <= {9'd0, prod[30:0]}; prod <= 0; st <= E_SQ;
-                end
-                E_SQ: st <= E_SQW;
-                E_SQW: if (mdone) begin
-                    H2 <= H2 + prod[61:0];
-                    if (k == 7'd119) st <= E_H1;
-                    else begin k <= k + 1'b1; st <= E_OR; end
-                end
-                // ---- V = 24*H2 - H1^2 ; N*B
-                E_H1: begin mc <= {44'd0, H1}; mp <= {4'd0, H1}; prod <= 0; st <= E_H1W; end
-                E_H1W: if (mdone) begin
-                    V <= ({7'd0, H2} << 4) + ({7'd0, H2} << 3) - {1'b0, prod[72:0]};
-                    mc <= {57'd0, B}; mp <= {24'd0, n_win}; prod <= 0; st <= E_NB;
-                end
-                E_NB: st <= E_NBW;
-                E_NBW: if (mdone) begin
-                    if (prod[38:0] >= S) begin T_mag <= prod[38:0] - S; T_neg <= 1'b0; end
-                    else begin T_mag <= S - prod[38:0]; T_neg <= 1'b1; end
-                    Rr <= 0; rem <= 0; ri <= 6'd36; st <= E_RT;
-                end
-                // ---- R = floor(sqrt(V)), two bits of V per clock
-                E_RT: begin : rt
-                    reg [39:0] r2, trial;
-                    r2    = {rem[37:0], V[2 * ri + 1 -: 2]};
-                    trial = {1'b0, Rr, 2'b01};
-                    if (r2 >= trial) begin rem <= r2 - trial; Rr <= {Rr[35:0], 1'b1}; end
-                    else begin rem <= r2; Rr <= {Rr[35:0], 1'b0}; end
-                    if (ri == 6'd0) st <= E_S1; else ri <= ri - 1'b1;
-                end
-                // ---- score = bias + af*F + at*T + ar*R (signed)
-                E_S1: begin mc <= {40'd0, mag32(af)}; mp <= {17'd0, F}; prod <= 0; acc <= {{16{bias[63]}}, bias}; st <= E_S1W; end
+                // ---- score = bias + af*dF + at*dT (signed)
+                E_S1: begin mc <= {53'd0, dF_mag}; mp <= mag32(af); prod <= 0; acc <= {{16{bias[63]}}, bias}; st <= E_S1W; end
                 E_S1W: if (mdone) begin
-                    acc <= af[31] ? acc - $signed(prod) : acc + $signed(prod);
-                    mc <= {40'd0, mag32(at)}; mp <= {1'd0, T_mag}; prod <= 0; st <= E_S2;
+                    acc <= (af[31] ^ dF_neg) ? acc - $signed(prod) : acc + $signed(prod);
+                    mc <= {36'd0, dT_mag}; mp <= mag32(at); prod <= 0; st <= E_S2;
                 end
                 E_S2: st <= E_S2W;
                 E_S2W: if (mdone) begin
-                    acc <= (at[31] ^ T_neg) ? acc - $signed(prod) : acc + $signed(prod);
-                    mc <= {40'd0, mag32(ar)}; mp <= {3'd0, Rr}; prod <= 0; st <= E_S3;
-                end
-                E_S3: st <= E_S3W;
-                E_S3W: if (mdone) begin
-                    acc <= ar[31] ? acc - $signed(prod) : acc + $signed(prod);
+                    acc <= (at[31] ^ dT_neg) ? acc - $signed(prod) : acc + $signed(prod);
                     st <= E_OUT;
                 end
                 E_OUT: begin
-                    res_F <= F; res_T <= T_neg ? -$signed({1'b0, T_mag}) : $signed({1'b0, T_mag});
-                    res_R <= Rr; res_score <= acc; res_readout <= ~acc[79]; res_valid <= 1'b1; st <= E_IDLE;
+                    res_ref <= is_ref; res_F <= F; res_T <= Tv[39:0]; res_dF <= dF; res_dT <= dT; res_score <= acc;
+                    res_readout <= !is_ref && !acc[79]; res_valid <= 1'b1; st <= E_IDLE;
                 end
                 default: st <= E_IDLE;
             endcase

@@ -42,8 +42,8 @@ def attr_config(shots):
     import attribution_model as am
     c = json.load(open(ATTR_CFG))
     f = c["float_classifier"]
-    coef, _ = am.quantize_classifier(f["w"], f["b"], f["mean"], f["scale"], shots, c["s"])
-    return c["M"], coef
+    coef, _ = am.quantize_classifier(f["w"], f["b"], f["mean"], f["scale"], shots)
+    return coef
 
 
 class Session:
@@ -118,7 +118,7 @@ def loop_session(mode, steps=15, shots=30, n_cls=240, n_upd=240, seed=200):
     beats = shots * 120 // bm.LANES
     s = Session()
     s.do(bm.cmd_ping())
-    for c in bm.attr_config_cmds(*attr_config(shots), shots):      # attribution over the same windows as the monitor
+    for c in bm.attr_config_cmds(attr_config(shots), shots):      # attribution over the same windows as the monitor
         s.do(c)
     s.do(config(f0, f1)); s.do(bm.cmd_det_start(beats)); s.do(bm.cmd_read())
     log = []
@@ -167,11 +167,10 @@ def protocol_session(rng):
         s.do(bm.cmd_update(rnd(n) // 2, rnd(n) // 4)); s.do(bm.cmd_read())
     # monitor: reference, then windows around the threshold, delivered in uneven pieces; gated eta follows the alarm
     # attribution: random configuration (signs, extreme values), windows of 26 shots = one monitor window of 130 beats
-    M = rng.integers(0, 4096, 24)
-    coef = (int(rng.integers(-(1 << 62), 1 << 62)) >> 20, *(int(rng.integers(-(1 << 31), 1 << 31)) for _ in range(3)))
-    for c in bm.attr_config_cmds(M, coef, 26):
+    coef = (int(rng.integers(-(1 << 62), 1 << 62)) >> 20, *(int(rng.integers(-(1 << 31), 1 << 31)) for _ in range(2)))
+    for c in bm.attr_config_cmds(coef, 26):
         s.do(c)
-    s.do(bm.cmd_attr(29, 5)); s.do(bm.cmd_read())                # illegal address
+    s.do(bm.cmd_attr(4, 5)); s.do(bm.cmd_read())                 # illegal address
     s.do(good(20, True)); s.do(bm.cmd_det_start(130))
     words = lambda dens, n: bm.pack_events((rng.random(n * 24) < dens).astype(np.uint8))
     for _ in range(6):
@@ -182,7 +181,7 @@ def protocol_session(rng):
             s.do(bm.cmd_det_data(part))
         s.do(bm.cmd_read())
         s.do(bm.cmd_update(rnd(20) // 2, rnd(20) // 4)); s.do(bm.cmd_read())
-    s.do(bm.cmd_attr(28, 7))                                    # attribution windows of 7 shots: not aligned with the monitor's
+    s.do(bm.cmd_attr(3, 7))                                     # attribution windows of 7 shots: not aligned with the monitor's
     s.do(bm.cmd_det_start(129)); s.do(bm.cmd_read())            # new reference clears the alarm
     s.do(bm.cmd_det_data(words(0.3, 129))); s.do(bm.cmd_update(rnd(20), rnd(20))); s.do(bm.cmd_read())
     # overflow of the logit coefficients, then recovery

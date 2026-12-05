@@ -1,22 +1,24 @@
-# Readout-vs-physical attribution on the board
+# Readout-vs-physical attribution on the board (calibrated against reference windows)
 
-Arty A7-100T on COM11, board clock 100.00 MHz. Stim windows of 1500 shots of each drift kind, tuned to fire-rate rises of +30%, +60%, +150%, +250% (drift sizes of attribution_heldout.py), streamed into the board as syndrome beats. The board computes the three features and the integer classifier score (rtl/attribution.v); the float classifier (logistic regression of rtl/validate_attribution_model.py) sees the same windows. Positive class = readout drift.
+Arty A7-100T on COM11, board clock 100.03 MHz. At each readout-error level (multiple of e0 = 1%, e1 = 2%) the board records 6 healthy reference windows; then Stim windows of 1500 shots of each drift kind, tuned to fire-rate rises of +30%, +60%, +150%, +250% (drift sizes of attribution_heldout.py), are streamed in as syndrome beats. The board computes the rises in fire rate and round-to-round correlation over its reference and the integer classifier score (rtl/attribution.v); the float classifier (rtl/validate_attribution_model.py) sees the same windows and the same reference. Positive class = readout drift.
 
-Board replies checked against the bit-exact model: 1472 commands, 0 mismatches.
+Board replies checked against the bit-exact model: 2182 commands, 0 mismatches.
 
-| test set | readout / physical windows | AUC board | AUC float | accuracy board | accuracy float | same decision |
-|---|---|---|---|---|---|---|
-| all kinds | 240 / 480 | 0.8976 | 0.8967 | 0.8861 | 0.8861 | 1.0000 |
-| without the reset-error kind | 240 / 400 | 1.0000 | 1.0000 | 0.9969 | 0.9969 | 1.0000 |
+| readout-error level | test set | readout / physical windows | AUC board | AUC float | accuracy board | accuracy float | same decision |
+|---|---|---|---|---|---|---|---|
+| 1.0x | all kinds | 180 / 360 | 0.8937 | 0.8937 | 0.8889 | 0.8889 | 1.0000 |
+| 1.0x | without reset | 180 / 300 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+| 2.0x | all kinds | 180 / 360 | 0.8894 | 0.8893 | 0.8593 | 0.8593 | 1.0000 |
+| 2.0x | without reset | 180 / 300 | 0.9893 | 0.9893 | 0.9667 | 0.9667 | 1.0000 |
 
-| kind | class | windows decided readout by the board |
-|---|---|---|
-| symmetric | readout | 80 / 80 |
-| shift | readout | 80 / 80 |
-| decay | readout | 78 / 80 |
-| both | physical | 0 / 80 |
-| data | physical | 0 / 80 |
-| gate | physical | 0 / 80 |
-| t1 | physical | 0 / 80 |
-| dephasing | physical | 0 / 80 |
-| reset | physical | 80 / 80 |
+| kind | class | decided readout at 1.0x | decided readout at 2.0x |
+|---|---|---|---|
+| symmetric | readout | 60 / 60 | 60 / 60 |
+| shift | readout | 60 / 60 | 60 / 60 |
+| decay | readout | 60 / 60 | 44 / 60 |
+| both | physical | 0 / 60 | 0 / 60 |
+| data | physical | 0 / 60 | 0 / 60 |
+| gate | physical | 0 / 60 | 0 / 60 |
+| t1 | physical | 0 / 60 | 0 / 60 |
+| dephasing | physical | 0 / 60 | 0 / 60 |
+| reset | physical | 60 / 60 | 60 / 60 |

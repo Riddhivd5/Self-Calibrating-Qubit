@@ -4,5 +4,5 @@ Arty A7-100T on COM11, board clock 100.01 MHz. Timing fields of the status recor
 
 | test | commands | bytes sent | reply bytes | wrong replies | result |
 |---|---|---|---|---|---|
-| protocol | 150 | 10,887 | 2,650 | 0 | pass |
-| loop-gated | 105 | 44,540 | 1,818 | 0 | pass |
+| protocol | 125 | 10,637 | 2,805 | 0 | pass |
+| loop-gated | 80 | 44,290 | 1,873 | 0 | pass |
