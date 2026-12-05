@@ -53,7 +53,8 @@ RTL = [  # (step, command, {output written by the step: file in the repository})
      {"recentre_model_check.md": "results/recentre_model_check/recentre_model_check.md"}),
     ("re-centring RTL", ["rtl/validate_recentre_rtl.py", "--out-dir", "OUT"],
      {"recentre_rtl_validation.md": "results/recentre_rtl_validation/recentre_rtl_validation.md"}),
-    ("re-centring equivalence", ["rtl/validate_recentre_equivalence.py", "--out-dir", "OUT"],
+    ("re-centring equivalence (reads the earlier block from git history, so it runs in the repository; it writes only to a "
+     "temporary folder)", ["rtl/validate_recentre_equivalence.py", "--out-dir", "OUT"],
      {"recentre_equivalence.md": "results/recentre_equivalence/recentre_equivalence.md"}),
     ("drift monitor RTL", ["rtl/validate_detector.py", "--out-dir", "OUT"],
      {"detector_validation.md": "results/detector_rtl_validation/detector_validation.md"}),
@@ -118,7 +119,7 @@ def main():
         print("\nRTL simulations (reports compared with run times removed)")
         for name, cmd, outs in RTL:
             out = tempfile.mkdtemp(prefix="rtl_", dir=tmp)
-            code, sec, log = run([c.replace("OUT", out) for c in cmd], tmp)
+            code, sec, log = run([c.replace("OUT", out) for c in cmd], repo if "git history" in name else tmp)
             msgs = []
             for written, ref in outs.items():
                 p = os.path.join(out, written)
