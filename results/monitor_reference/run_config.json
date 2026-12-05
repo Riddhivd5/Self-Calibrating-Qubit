@@ -1,0 +1,8 @@
+{
+ "scored_from": 7,
+ "seed": 200,
+ "python": "3.13.18",
+ "numpy": "2.5.5",
+ "stim": "1.16.0",
+ "machine": "x86_64"
+}

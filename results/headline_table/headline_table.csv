@@ -1,0 +1,49 @@
+part,item,value
+A,Classifier: Scope,per readout channel
+A,Classifier: Artix-7 LUT (in design),51 (0.08%)
+A,"Classifier: Artix-7 LUT, OOC (% of device)",21 (0.03%)
+A,Classifier: FF,36
+A,Classifier: DSP,2
+A,Classifier: BRAM tiles,0
+A,Classifier: Fmax OOC (MHz),181.1
+A,"Classifier: RFSoC LUT, OOC (% of device)",20 (0.005%)
+A,Classifier: RFSoC Fmax (MHz),482.2
+A,Classifier: Latency,"3 clocks = 30 ns, unchanged during updates"
+A,Boundary re-centring: Scope,per readout channel
+A,Boundary re-centring: Artix-7 LUT (in design),"1,091 (1.72%)"
+A,"Boundary re-centring: Artix-7 LUT, OOC (% of device)","1,084 (1.71%)"
+A,Boundary re-centring: FF,1021
+A,Boundary re-centring: DSP,2
+A,Boundary re-centring: BRAM tiles,0.5
+A,Boundary re-centring: Fmax OOC (MHz),116.8
+A,"Boundary re-centring: RFSoC LUT, OOC (% of device)","1,093 (0.26%)"
+A,Boundary re-centring: RFSoC Fmax (MHz),258.1
+A,Boundary re-centring: Latency,update 446-480 clocks = 4.46-4.80 us per 1500 points; off the readout path
+A,Drift monitor: Scope,"per surface-code patch (24 detectors, d = 5)"
+A,Drift monitor: Artix-7 LUT (in design),"1,118 (1.76%)"
+A,"Drift monitor: Artix-7 LUT, OOC (% of device)","1,053 (1.66%)"
+A,Drift monitor: FF,932
+A,Drift monitor: DSP,0
+A,Drift monitor: BRAM tiles,0
+A,Drift monitor: Fmax OOC (MHz),151.8
+A,"Drift monitor: RFSoC LUT, OOC (% of device)","1,030 (0.24%)"
+A,Drift monitor: RFSoC Fmax (MHz),303.4
+A,Drift monitor: Latency,one decision per monitor window; off the readout path
+A,Readout-vs-physical attribution: Scope,"per surface-code patch (24 detectors, d = 5)"
+A,Readout-vs-physical attribution: Artix-7 LUT (in design),"2,389 (3.77%)"
+A,"Readout-vs-physical attribution: Artix-7 LUT, OOC (% of device)","2,383 (3.76%)"
+A,Readout-vs-physical attribution: FF,1241
+A,Readout-vs-physical attribution: DSP,0
+A,Readout-vs-physical attribution: BRAM tiles,0.5
+A,Readout-vs-physical attribution: Fmax OOC (MHz),123.5
+A,"Readout-vs-physical attribution: RFSoC LUT, OOC (% of device)","2,409 (0.57%)"
+A,Readout-vs-physical attribution: RFSoC Fmax (MHz),259.6
+A,Readout-vs-physical attribution: Latency,one decision per monitor window; off the readout path
+B,"LER increase under a 1-sigma step (frozen vs healthy, 3 seeds pooled)",18.9x (0.269% -> 5.079%)
+B,"Recovery of the drift-induced LER increase, step drift (gated / always fast / periodic 24 h)",96.5% / 96.4% / 86.6%
+B,"Recovery, slow drift (gated / always fast / periodic 24 h)",99.6% / 99.8% / 99.2%
+B,Detection of the step (frozen boundary),"first window after onset in 7 of 7 runs, no alarm before onset; smallest window 50 shots = 250 QEC rounds"
+B,"Updates to 90% / 95% recovery of misassignment after the step (board, 3 seeds, fast and gated)",1-2 / 1-2
+B,Readout-vs-physical attribution AUC on the board (1x / 2x readout error; without reset errors),0.894 / 0.889; 1.000 / 0.989
+B,Board replies against the bit-exact model,"31,515 closed-loop commands, 0 mismatches; hardware check 205 commands, 0 wrong; attribution test 2,182 commands, 0 mismatches"
+B,Classifier latency during updates (RTL simulation),"0 late clocks in 399,999 points, 10,644 of them during updates"
