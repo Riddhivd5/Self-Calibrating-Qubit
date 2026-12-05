@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
 --------------------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2025.2 (win64) Build 6299465 Fri Nov 14 19:35:11 GMT 2025
-| Date         : Sat Dec  5 20:43:45 2026
+| Date         : Sat Dec  5 22:52:59 2026
 | Host         : (removed)
 | Command      : report_utilization -hierarchical -file C:/work/Self-Calibrating-Qubit-gate2-adaptation/build/board_100mhz/utilization_hierarchical.txt
 | Design       : board_top
@@ -22,13 +22,14 @@ Table of Contents
 +---------------+--------------------+------------+------------+---------+------+------+--------+--------+------------+
 |    Instance   |       Module       | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
 +---------------+--------------------+------------+------------+---------+------+------+--------+--------+------------+
-| board_top     |              (top) |       5844 |       5456 |     388 |    0 | 4985 |      0 |      2 |          4 |
+| board_top     |              (top) |       5612 |       5224 |     388 |    0 | 5015 |      0 |      2 |          4 |
 |   (board_top) |              (top) |        136 |        136 |       0 |    0 | 1725 |      0 |      0 |          0 |
 |   u_attr      |        attribution |       2389 |       2001 |     388 |    0 | 1239 |      0 |      1 |          0 |
-|   u_det       | fire_rate_detector |       1117 |       1117 |       0 |    0 |  932 |      0 |      0 |          0 |
+|   u_det       | fire_rate_detector |       1118 |       1118 |       0 |    0 |  932 |      0 |      0 |          0 |
 |   u_disc      |      discriminator |         51 |         51 |       0 |    0 |   36 |      0 |      0 |          2 |
-|   u_rc        |           recentre |       1324 |       1324 |       0 |    0 |  991 |      0 |      1 |          2 |
+|   u_rc        |           recentre |       1091 |       1091 |       0 |    0 | 1021 |      0 |      1 |          2 |
 |   u_rx        |            uart_rx |        780 |        780 |       0 |    0 |   32 |      0 |      0 |          0 |
+|   u_tx        |            uart_tx |         50 |         50 |       0 |    0 |   30 |      0 |      0 |          0 |
 +---------------+--------------------+------------+------------+---------+------+------+--------+--------+------------+
 * Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
 

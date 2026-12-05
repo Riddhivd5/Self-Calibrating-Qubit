@@ -19,7 +19,7 @@
   "force": true
  },
  "port": "COM11",
- "clock_mhz": 100.008,
+ "clock_mhz": 100.009,
  "results": [
   {
    "base": 1.0,
@@ -68,7 +68,7 @@
  ],
  "commands": 2182,
  "model_mismatches": 0,
- "time": "2026-12-05 21:17:14",
+ "time": "2026-12-05 23:17:55",
  "cmd": "board_host.py attribution --out-dir results\\board_attribution --force",
  "host": "Windows-11-10.0.26200-SP0",
  "python": "3.14.10"

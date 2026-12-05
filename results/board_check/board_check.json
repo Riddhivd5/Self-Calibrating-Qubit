@@ -1,10 +1,10 @@
 {
  "port": "COM11",
  "sim": false,
- "clock_mhz": 100.004,
+ "clock_mhz": 100.001,
  "host": "Windows-11-10.0.26200-SP0",
  "python": "3.14.10",
- "time": "2026-12-05 21:11:44",
+ "time": "2026-12-05 23:12:05",
  "git_commit": "",
  "cmd": "board_host.py check --out-dir results\\board_check",
  "tests": [

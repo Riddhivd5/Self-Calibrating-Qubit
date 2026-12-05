@@ -1,4 +1,4 @@
 part xc7a100tcsg324-1, design clock 100 MHz, Vivado 2025.2
-worst setup slack (WNS) 1.120 ns, worst hold slack (WHS) 0.026 ns, timing met: yes
-Slice LUTs 5844 of 63400, Slice Registers 4985 of 126800, DSPs 4 of 240, Block RAM tiles 1 of 135
+worst setup slack (WNS) 0.964 ns, worst hold slack (WHS) 0.013 ns, timing met: yes
+Slice LUTs 5612 of 63400, Slice Registers 5015 of 126800, DSPs 4 of 240, Block RAM tiles 1 of 135
 per-block numbers: utilization_hierarchical.txt (u_det = drift monitor, u_rc = re-centring, u_attr = attribution, u_disc = classifier)

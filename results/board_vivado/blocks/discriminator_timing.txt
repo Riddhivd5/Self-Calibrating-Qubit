@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
 ------------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2025.2 (win64) Build 6299465 Fri Nov 14 19:35:11 GMT 2025
-| Date         : Sat Dec  5 20:47:15 2026
+| Date         : Sat Dec  5 23:33:14 2026
 | Host         : (removed)
 | Command      : report_timing_summary -max_paths 5 -file C:/work/Self-Calibrating-Qubit-gate2-adaptation/build/blocks/discriminator_timing.txt
 | Design       : discriminator

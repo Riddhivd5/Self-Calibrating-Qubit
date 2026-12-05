@@ -2,5 +2,5 @@ out-of-context place and route, xc7a100tcsg324-1, 100 MHz clock, Vivado 2025.2
 block | LUT | FF | DSP | BRAM tiles | WNS (ns) | WHS (ns) | Fmax reg-to-reg (MHz) | decision latency (clocks) | role
 discriminator | 21 | 36 | 2 | 0 | 4.478 | 0.166 | 181.1 | 3 | classifier: IQ point in, state bit out
 fire_rate_detector | 1053 | 932 | 0 | 0 | 3.414 | 0.148 | 151.8 | - | drift monitor
-recentre | 1316 | 991 | 2 | 0.5 | 1.960 | 0.148 | 124.4 | - | boundary re-centring
+recentre | 1084 | 1021 | 2 | 0.5 | 1.438 | 0.151 | 116.8 | - | boundary re-centring
 attribution | 2383 | 1241 | 0 | 0.5 | 1.900 | 0.040 | 123.5 | - | readout-vs-physical attribution

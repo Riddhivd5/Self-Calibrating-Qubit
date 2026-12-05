@@ -2,5 +2,5 @@ out-of-context place and route, xczu28dr-ffvg1517-2-e, 100 MHz clock, Vivado 202
 block | LUT | FF | DSP | BRAM tiles | WNS (ns) | WHS (ns) | Fmax reg-to-reg (MHz) | decision latency (clocks) | role
 discriminator | 20 | 36 | 2 | 0 | 7.926 | 0.050 | 482.2 | 3 | classifier: IQ point in, state bit out
 fire_rate_detector | 1030 | 932 | 0 | 0 | 6.704 | 0.050 | 303.4 | - | drift monitor
-recentre | 1313 | 991 | 2 | 0.5 | 6.494 | 0.043 | 285.2 | - | boundary re-centring
+recentre | 1093 | 1021 | 2 | 0.5 | 6.125 | 0.043 | 258.1 | - | boundary re-centring
 attribution | 2409 | 1246 | 0 | 0.5 | 6.148 | 0.043 | 259.6 | - | readout-vs-physical attribution

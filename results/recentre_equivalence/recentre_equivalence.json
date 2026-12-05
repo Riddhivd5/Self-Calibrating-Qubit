@@ -1,0 +1,48 @@
+{
+ "reference_commit": "c97f125",
+ "tests": {
+  "random": {
+   "clocks": 3000000,
+   "mismatching_clocks": 0,
+   "updates": 3170,
+   "points": 435220,
+   "overflow_clocks": 372561,
+   "seconds": 39.1
+  },
+  "worst_case": {
+   "clocks": 28855418,
+   "mismatching_clocks": 0,
+   "updates": 60,
+   "points": 2621420,
+   "overflow_clocks": 0,
+   "seconds": 183.7
+  }
+ },
+ "sensitivity": {
+  "per-point sums 43 bits": {
+   "clocks": 721126,
+   "mismatching_clocks": 1,
+   "updates": 1,
+   "points": 65535,
+   "overflow_clocks": 0,
+   "seconds": 5.4
+  },
+  "squared sum 48 bits": {
+   "clocks": 23084806,
+   "mismatching_clocks": 1,
+   "updates": 48,
+   "points": 2097136,
+   "overflow_clocks": 0,
+   "seconds": 141.2
+  },
+  "denominator 27 bits": {
+   "clocks": 721250,
+   "mismatching_clocks": 1,
+   "updates": 1,
+   "points": 65535,
+   "overflow_clocks": 0,
+   "seconds": 5.3
+  }
+ },
+ "all_pass": true
+}

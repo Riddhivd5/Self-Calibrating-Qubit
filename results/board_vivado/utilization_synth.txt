@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
 ---------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2025.2 (win64) Build 6299465 Fri Nov 14 19:35:11 GMT 2025
-| Date         : Sat Dec  5 20:42:24 2026
+| Date         : Sat Dec  5 22:51:52 2026
 | Host         : (removed)
 | Command      : report_utilization -file C:/work/Self-Calibrating-Qubit-gate2-adaptation/build/board_100mhz/utilization_synth.txt
 | Design       : board_top
@@ -31,17 +31,17 @@ Table of Contents
 +----------------------------+------+-------+------------+-----------+-------+
 |          Site Type         | Used | Fixed | Prohibited | Available | Util% |
 +----------------------------+------+-------+------------+-----------+-------+
-| Slice LUTs*                | 6379 |     0 |          0 |     63400 | 10.06 |
-|   LUT as Logic             | 5611 |     0 |          0 |     63400 |  8.85 |
+| Slice LUTs*                | 6143 |     0 |          0 |     63400 |  9.69 |
+|   LUT as Logic             | 5375 |     0 |          0 |     63400 |  8.48 |
 |   LUT as Memory            |  768 |     0 |          0 |     19000 |  4.04 |
 |     LUT as Distributed RAM |  768 |     0 |            |           |       |
 |     LUT as Shift Register  |    0 |     0 |            |           |       |
-| Slice Registers            | 4985 |     0 |          0 |    126800 |  3.93 |
-|   Register as Flip Flop    | 4985 |     0 |          0 |    126800 |  3.93 |
+| Slice Registers            | 5015 |     0 |          0 |    126800 |  3.96 |
+|   Register as Flip Flop    | 5015 |     0 |          0 |    126800 |  3.96 |
 |   Register as Latch        |    0 |     0 |          0 |    126800 |  0.00 |
 | F7 Muxes                   |  135 |     0 |          0 |     31700 |  0.43 |
 | F8 Muxes                   |    0 |     0 |          0 |     15850 |  0.00 |
-| Unique Control Sets        |  108 |       |          0 |     15850 |  0.68 |
+| Unique Control Sets        |  109 |       |          0 |     15850 |  0.69 |
 +----------------------------+------+-------+------------+-----------+-------+
 * Warning! The Final LUT count, after physical optimizations and full implementation, is typically lower. Run opt_design after synthesis, if not already completed, for a more realistic count.
 Warning! LUT value is adjusted to account for LUT combining.
@@ -63,8 +63,8 @@ Warning! For any ECO changes, please run place_design if there are unplaced inst
 | 0     |          Yes |           - |            - |
 | 0     |          Yes |           - |          Set |
 | 0     |          Yes |           - |        Reset |
-| 33    |          Yes |         Set |            - |
-| 4952  |          Yes |       Reset |            - |
+| 35    |          Yes |         Set |            - |
+| 4980  |          Yes |       Reset |            - |
 +-------+--------------+-------------+--------------+
 
 
@@ -157,17 +157,17 @@ Warning! For any ECO changes, please run place_design if there are unplaced inst
 +----------+------+---------------------+
 | Ref Name | Used | Functional Category |
 +----------+------+---------------------+
-| FDRE     | 4952 |        Flop & Latch |
-| LUT2     | 2173 |                 LUT |
-| LUT4     | 1340 |                 LUT |
-| LUT6     | 1053 |                 LUT |
-| LUT3     |  951 |                 LUT |
+| FDRE     | 4980 |        Flop & Latch |
+| LUT2     | 2011 |                 LUT |
+| LUT4     | 1391 |                 LUT |
+| LUT6     | 1014 |                 LUT |
+| LUT3     |  908 |                 LUT |
 | RAMD32   |  768 |  Distributed Memory |
-| CARRY4   |  747 |          CarryLogic |
-| LUT5     |  563 |                 LUT |
-| LUT1     |  456 |                 LUT |
+| CARRY4   |  697 |          CarryLogic |
+| LUT5     |  602 |                 LUT |
+| LUT1     |  373 |                 LUT |
 | MUXF7    |  135 |               MuxFx |
-| FDSE     |   33 |        Flop & Latch |
+| FDSE     |   35 |        Flop & Latch |
 | OBUF     |    5 |                  IO |
 | DSP48E1  |    4 |    Block Arithmetic |
 | IBUF     |    3 |                  IO |
