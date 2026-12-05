@@ -57,7 +57,7 @@ RTL = [  # (step, command, {output written by the step: file in the repository})
      "temporary folder)", ["rtl/validate_recentre_equivalence.py", "--out-dir", "OUT"],
      {"recentre_equivalence.md": "results/recentre_equivalence/recentre_equivalence.md"}),
     ("drift monitor RTL", ["rtl/validate_detector.py", "--out-dir", "OUT"],
-     {"detector_validation.md": "results/detector_rtl_validation/detector_validation.md"}),
+     {"detector_validation.md": "results/detector_rtl_v1_validation/detector_validation.md"}),
     ("attribution RTL", ["rtl/validate_attribution_rtl.py", "--config-dir", "results/attribution_fixed_point", "--out-dir", "OUT"],
      {"attribution_rtl_validation.md": "results/attribution_rtl_validation/attribution_rtl_validation.md"}),
     ("whole design through the serial pins", ["rtl/validate_board.py", "--out-dir", "OUT"],

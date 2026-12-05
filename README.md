@@ -19,8 +19,46 @@ real drift against frozen and periodic-recalibration baselines (`results/board_l
 Readout-vs-physical attribution is implemented in RTL (`rtl/attribution.v`): the rises in fire rate and round-to-round
 correlation over 6 reference windows recorded at the start, scored by an integer logistic regression, bit-exact with its model.
 
-Not done: RFSoC synthesis, hardware syndromes (the board's decisions are applied to Stim-generated syndromes), twelve-week
-dataset.
+Each block has also been placed and routed on its own for the RFSoC part xczu28dr-ffvg1517-2-e (`results/rfsoc_blocks/`).
+The headline figures and table are built from the saved results: logical error rate over time (`results/ler_over_time/`),
+the detector on the board and on the real data (`results/detector_figure/`), and resources, latency and closed-loop numbers
+(`results/headline_table/`). `verify.py` regenerates them and `check_claims.py` recomputes every number of the paper
+(see "Checking the results" below).
+
+Not done: hardware syndromes (the board's decisions are applied to Stim-generated syndromes), twelve-week dataset (the data
+cover 15.6 days), public release of the dataset.
+
+## Main results
+
+All from the Arty A7-100T unless marked; d = 5 rotated surface code, physical error 0.001, 1500 shots per window. Every
+number here is checked by `check_claims.py`.
+
+| Result | Value | Source |
+|---|---|---|
+| LER increase under a 1-sigma readout step, frozen boundary (3 seeds) | 18.9x (0.269% to 5.079%) | `results/board_loop/` |
+| Recovery of that increase: detector-gated / always-on adaptation / periodic recalibration every 24 h | 96.5% / 96.4% / 86.6% (slow drift: 99.6% / 99.8% / 99.2%) | `results/board_loop/` |
+| Step detected | in the first window after onset in 7 of 7 runs, from 250 QEC rounds | `results/board_loop/` |
+| Convergence after the step | 1-2 updates of 1500 unlabelled points | `results/convergence_time/` |
+| Readout-vs-physical attribution AUC | 0.894 (1x readout error), 0.889 (2x); 1.000 / 0.989 without reset errors | `results/board_attribution/` |
+| Re-centring logic | 1,091 LUT, 1.72% of the xc7a100t, in the placed and routed design; 0.26% of the RFSoC part | `results/headline_table/` |
+| Classifier latency | 3 clocks (30 ns at 100 MHz), unchanged while the boundary updates (RTL simulation) | `results/classifier_latency/` |
+| Board against the bit-exact model | 31,515 closed-loop commands, 0 mismatches | `results/board_loop/` |
+
+## Limitations
+
+- The real data cover 149 snapshots over 15.6 days (ibm_fez, q0-q2), not twelve weeks, and their drift is mild: on replayed
+  real drift the adaptive and frozen LER intervals overlap for q0 and q1, and on q0 periodic recalibration every 24 h gives a
+  slightly lower LER than adaptation.
+- The monitor's alarms on the real data show no link to the steps at which IBM's reported readout error changed
+  (`results/detector_figure/`). On q0 it alarms at most snapshots because its reference, the first snapshot, has an unusually
+  low misassignment; `results/monitor_reference/` shows how the alarms change with a later reference (a check made after the
+  board results were seen).
+- Reset errors cannot be told from readout errors in the syndromes; attribution is weaker at higher readout error (AUC 0.821 at
+  3x in simulation).
+- Detector-gated and always-on adaptation give nearly the same LER.
+- Syndromes are generated with Stim; the board classifies IQ points and adapts, but no syndromes come from real hardware.
+- "No added latency" is shown in RTL simulation: on the board, classify and update commands arrive one after another.
+- Assumed, not measured: the downtime per labelled recalibration (swept in `results/periodic_downtime/`) and a 1 us QEC round.
 
 ## Layout
 
@@ -74,6 +112,23 @@ Run everything from the repo root.
 | Attribution ROC figure (single column) | `attribution_heldout.py --roc-points`, then `roc_figure.py results/attribution_heldout` | `results/attribution_heldout/roc_figure_w250.pdf` |
 | Label-free per-sample SGD vs batch EM (mechanism b, software model, misassignment only) | `sgd_boundary.py` | `results/sgd_boundary/` |
 | Noise-regime sweep, d = 3 and 5, p = 0.0005-0.005 (not in the HiPC paper) | `ler_comparison.py --d D --pphys P`, then `noise_sweep_report.py results/noise_sweep` | `results/noise_sweep/` |
+| Headline figure 1: LER over wall-clock time, frozen / periodic / adaptive, simulated and replayed real drift, from the board runs | `headline_ler_figure.py` | `results/ler_over_time/` |
+| Headline figure 2: attribution ROC on the board, and the board's alarms on the real data against events and IBM calibration changes | `headline_detector_figure.py` | `results/detector_figure/` |
+| Headline table: resources and latency per block (Artix-7 and RFSoC), closed-loop numbers | `headline_table.py` | `results/headline_table/` |
+| Classifier latency while the boundary is re-centred (RTL simulation) | `rtl/validate_classifier_latency.py` (needs Icarus Verilog) | `results/classifier_latency/` |
+| Smaller re-centring block identical, clock for clock, to the one in the earlier board runs | `rtl/validate_recentre_equivalence.py` (needs git and Icarus Verilog) | `results/recentre_equivalence/` |
+| Monitor alarms on the real data with a different healthy reference (bit-exact model, sensitivity check) | `monitor_reference_check.py` | `results/monitor_reference/` |
+| Every number of the paper, recomputed from the raw files | `check_claims.py` | `results/claims/claims.md` |
+
+## Checking the results
+
+```
+python verify.py
+```
+regenerates every figure, table and summary that is built from saved results (about 30 s) in a temporary copy, checks that
+the text outputs are identical to the repository, and runs `check_claims.py`. `python verify.py --rtl` also reruns the RTL
+simulations (about 45 minutes, needs Icarus Verilog). The long simulations, the board runs and the Vivado builds are not rerun;
+the folders above name their commands.
 
 Earlier Gate 2 runs are in `results/gate2/`; `results/regression/` holds consistency checks of `ler_comparison.py`.
 
