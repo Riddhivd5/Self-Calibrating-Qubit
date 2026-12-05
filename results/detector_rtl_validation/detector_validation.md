@@ -2,14 +2,16 @@
 
 RTL simulation with Icarus Verilog version 12.0 (stable) (); every window the RTL completes is compared with the bit-exact model rtl/detector_model.py (window count, armed flag, alarm, threshold). Simulation only: no board run, no resource or timing numbers.
 
-Total: 638,231 clock cycles, 873 windows, 66 calibrations, 0 mismatches. All tests pass.
+Total: 11,047,771 clock cycles, 944 windows, 71 calibrations, 0 mismatches. All tests pass.
 
 | test | clock cycles | windows (RTL / model) | armed | alarms | calibrations | count / armed / alarm / threshold mismatches | X outputs |
 |---|---|---|---|---|---|---|---|
-| stim | 345,013 | 46 / 46 | 40 | 15 | 1 | 0 / 0 / 0 / 0 | 0 |
-| random | 285,178 | 780 / 780 | 420 | 249 | 60 | 0 / 0 / 0 / 0 | 0 |
-| edges | 4,519 | 30 / 30 | 12 | 6 | 3 | 0 / 0 / 0 / 0 | 0 |
-| reset | 3,521 | 17 / 17 | 5 | 0 | 2 | 0 / 0 / 0 / 0 | 0 |
+| stim | 347,013 | 46 / 46 | 40 | 15 | 1 | 0 / 0 / 0 / 0 | 0 |
+| random | 405,178 | 780 / 780 | 420 | 249 | 60 | 0 / 0 / 0 / 0 | 0 |
+| edges | 10,519 | 30 / 30 | 12 | 6 | 3 | 0 / 0 / 0 / 0 | 0 |
+| reset | 7,521 | 17 / 17 | 5 | 0 | 2 | 0 / 0 / 0 / 0 | 0 |
+| long | 10,272,327 | 31 / 31 | 7 | 3 | 4 | 0 / 0 / 0 / 0 | 0 |
+| busy | 5,213 | 40 / 40 | 31 | 0 | 1 | 0 / 0 / 0 / 0 | 0 |
 
 ## Stim windows (d = 5, physical error 0.001, 1500 shots, 120 detectors, 24 bits per beat)
 
@@ -30,6 +32,6 @@ Total: 638,231 clock cycles, 873 windows, 66 calibrations, 0 mismatches. All tes
 
 ## Notes
 
-- The threshold is computed on chip once per calibration by a binary search (4 clocks per step); windows that end before it finishes are reported unarmed. With windows longer than 128 beats this never happens.
+- No DSP multiplier: one bit-serial multiplier is shared by all calibration products. The threshold search takes under 2000 clocks; windows that end during it are reported unarmed (test 'busy').
 - start must be asserted with det_valid low on that cycle and the two before it, so no beat is in flight.
 - Attribution features (round-to-round correlation, per-ancilla asymmetry) are not in this RTL yet.

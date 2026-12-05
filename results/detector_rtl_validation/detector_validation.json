@@ -5,7 +5,7 @@
  "rtl": [
   {
    "test": "stim",
-   "cycles": 345013,
+   "cycles": 347013,
    "windows_expected": 46,
    "windows_rtl": 46,
    "armed_windows": 40,
@@ -16,7 +16,7 @@
    "armed_mismatches": 0,
    "alarm_mismatches": 0,
    "threshold_mismatches": 0,
-   "seconds": 6.0,
+   "seconds": 6.1,
    "pass": true,
    "levels": [
     0.01,
@@ -165,7 +165,7 @@
   },
   {
    "test": "random",
-   "cycles": 285178,
+   "cycles": 405178,
    "windows_expected": 780,
    "windows_rtl": 780,
    "armed_windows": 420,
@@ -176,12 +176,12 @@
    "armed_mismatches": 0,
    "alarm_mismatches": 0,
    "threshold_mismatches": 0,
-   "seconds": 5.5,
+   "seconds": 5.8,
    "pass": true
   },
   {
    "test": "edges",
-   "cycles": 4519,
+   "cycles": 10519,
    "windows_expected": 30,
    "windows_rtl": 30,
    "armed_windows": 12,
@@ -192,12 +192,12 @@
    "armed_mismatches": 0,
    "alarm_mismatches": 0,
    "threshold_mismatches": 0,
-   "seconds": 0.1,
+   "seconds": 0.2,
    "pass": true
   },
   {
    "test": "reset",
-   "cycles": 3521,
+   "cycles": 7521,
    "windows_expected": 17,
    "windows_rtl": 17,
    "armed_windows": 5,
@@ -208,7 +208,40 @@
    "armed_mismatches": 0,
    "alarm_mismatches": 0,
    "threshold_mismatches": 0,
-   "seconds": 0.1,
+   "seconds": 0.2,
+   "pass": true
+  },
+  {
+   "test": "long",
+   "cycles": 10272327,
+   "windows_expected": 31,
+   "windows_rtl": 31,
+   "armed_windows": 7,
+   "alarms": 3,
+   "calibrations": 4,
+   "x_outputs": 0,
+   "count_mismatches": 0,
+   "armed_mismatches": 0,
+   "alarm_mismatches": 0,
+   "threshold_mismatches": 0,
+   "seconds": 147.7,
+   "pass": true
+  },
+  {
+   "test": "busy",
+   "cycles": 5213,
+   "windows_expected": 40,
+   "windows_rtl": 40,
+   "armed_windows": 31,
+   "alarms": 0,
+   "calibrations": 1,
+   "x_outputs": 0,
+   "count_mismatches": 0,
+   "armed_mismatches": 0,
+   "alarm_mismatches": 0,
+   "threshold_mismatches": 0,
+   "unarmed_while_searching": 3,
+   "seconds": 0.0,
    "pass": true
   }
  ],
