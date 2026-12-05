@@ -87,6 +87,7 @@ Run everything from the repo root.
 
 | Paper result | Script | Results |
 |---|---|---|
+| Generator vs Lienhard et al. (t = 0), vs the real snapshots, and its drift over time | `generator_validation.py` (same checks as `notebooks/validate_generator.ipynb`) | `results/generator_validation/` |
 | Real data: snapshot timing, per-qubit drift, detector on real events | `real_event_checks.py`, `real_per_qubit.py` (use `real_drift_detector.py`) | `results/real149/` |
 | Generator fit (bootstrap, largest correlation 0.18) | `analysis/refit_generator.py` | `analysis/refit_results/` |
 | LER damage under drift, d = 3 and 5 (Gate 1) | `qec_gate1_ler.py` | `results/gate1_149/` |
@@ -125,7 +126,7 @@ Run everything from the repo root.
 ```
 python verify.py
 ```
-regenerates every figure, table and summary that is built from saved results (about 30 s) in a temporary copy, checks that
+regenerates every figure, table and summary that is built from saved results (about 1 minute) in a temporary copy, checks that
 the text outputs are identical to the repository, and runs `check_claims.py`. `python verify.py --rtl` also reruns the RTL
 simulations (about 45 minutes, needs Icarus Verilog). The long simulations, the board runs and the Vivado builds are not rerun;
 the folders above name their commands.

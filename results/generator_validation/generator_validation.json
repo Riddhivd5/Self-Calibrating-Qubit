@@ -1,0 +1,124 @@
+{
+  "generator_t0": {
+    "R": 21.9,
+    "sqrt_R": 4.68,
+    "F_gauss": 0.99
+  },
+  "lienhard": {
+    "q1": {
+      "R": 26.817,
+      "F_ach": 0.995,
+      "F_MF_upper": 0.974,
+      "F_MF_1Q": 0.971
+    },
+    "q2": {
+      "R": 3.001,
+      "F_ach": 0.807,
+      "F_MF_upper": 0.773,
+      "F_MF_1Q": 0.74
+    },
+    "q3": {
+      "R": 28.927,
+      "F_ach": 0.996,
+      "F_MF_upper": 0.965,
+      "F_MF_1Q": 0.962
+    },
+    "q4": {
+      "R": 19.953,
+      "F_ach": 0.987,
+      "F_MF_upper": 0.95,
+      "F_MF_1Q": 0.946
+    },
+    "q5": {
+      "R": 33.614,
+      "F_ach": 0.998,
+      "F_MF_upper": 0.979,
+      "F_MF_1Q": 0.976
+    }
+  },
+  "lienhard_well_separated_R": [
+    19.953,
+    33.614
+  ],
+  "inside_well_separated": true,
+  "snapshots": 149,
+  "profiles": {
+    "q0": {
+      "generator_R": 18.1,
+      "real_R_median": 18.5,
+      "real_R_range": [
+        9.7,
+        32.1
+      ],
+      "generator_error": 0.0167,
+      "real_error_median": 0.02
+    },
+    "q1": {
+      "generator_R": 17.1,
+      "real_R_median": 18.9,
+      "real_R_range": [
+        5.1,
+        24.4
+      ],
+      "generator_error": 0.0193,
+      "real_error_median": 0.018
+    },
+    "q2": {
+      "generator_R": 36.9,
+      "real_R_median": 37.5,
+      "real_R_range": [
+        26.9,
+        43.6
+      ],
+      "generator_error": 0.0011,
+      "real_error_median": 0.0045
+    }
+  },
+  "drift": {
+    "q0": {
+      "real": {
+        "mean": 0.23,
+        "abs_median": 0.24,
+        "abs_max": 0.34
+      },
+      "generator": {
+        "mean": -0.05,
+        "abs_median": 0.06,
+        "abs_max": 0.18
+      },
+      "seeds": 5,
+      "n_shots": 2000,
+      "snapshots": 149
+    },
+    "q1": {
+      "real": {
+        "mean": 0.03,
+        "abs_median": 0.05,
+        "abs_max": 0.46
+      },
+      "generator": {
+        "mean": -0.13,
+        "abs_median": 0.14,
+        "abs_max": 0.84
+      },
+      "seeds": 5,
+      "n_shots": 2000,
+      "snapshots": 149
+    },
+    "q2": {
+      "real": {
+        "mean": 0.08,
+        "abs_median": 0.1,
+        "abs_max": 0.46
+      },
+      "generator": {
+        "mean": -0.09,
+        "abs_median": 0.09,
+        "abs_max": 0.29
+      },
+      "seeds": 5,
+      "n_shots": 2000,
+      "snapshots": 149
+    }
+  }
+}

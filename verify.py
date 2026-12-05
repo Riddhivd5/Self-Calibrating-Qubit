@@ -43,6 +43,7 @@ REPORTS = [  # (step, command, outputs)
     ("headline figure 1", ["headline_ler_figure.py"], ["results/ler_over_time/"]),
     ("headline figure 2", ["headline_detector_figure.py"], ["results/detector_figure/"]),
     ("headline table", ["headline_table.py"], ["results/headline_table/"]),
+    ("generator validation (Lienhard et al., real snapshots, drift)", ["generator_validation.py"], ["results/generator_validation/"]),
     ("monitor reference check (bit-exact model; Stim samples differ between computers, so only run, not compared)",
      ["monitor_reference_check.py", "--out-dir", "results/monitor_reference_rerun"], []),
 ]

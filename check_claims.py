@@ -214,6 +214,13 @@ def lat(key):
     return f"{js('classifier_latency', 'classifier_latency.json')['tests']['point on every clock'][key]:,}"
 
 
+def gv(*k):
+    x = js("generator_validation", "generator_validation.json")
+    for key in k:
+        x = x[key]
+    return x
+
+
 def board_cmds():
     c = [json.load(open(p)) for p in glob.glob(os.path.join(R, "board_loop", "*", "run_config.json"))]
     return f"{sum(x['commands'] for x in c):,} commands, {sum(x['model_mismatches'] for x in c)} mismatches"
@@ -225,6 +232,21 @@ ROOC = ("rfsoc_blocks", "blocks_summary.txt")
 CLAIMS = [
     # ------------------------------------------------ dataset
     ("Data", "Real IBM data (ibm_fez, q0-q2)", "149 snapshots over 15.6 days", snapshots),
+    # ------------------------------------------------ generator validation
+    ("Generator", "Generator at t = 0: R / Gaussian fidelity", "21.9 / 0.990",
+     lambda: f"{gv('generator_t0', 'R'):.1f} / {gv('generator_t0', 'F_gauss'):.3f}"),
+    ("Generator", "Lienhard et al. well-separated qubits: R range; generator inside", "20.0-33.6, inside",
+     lambda: (lambda r: f"{r[0]:.1f}-{r[1]:.1f}, {'inside' if gv('inside_well_separated') else 'outside'}")(gv("lienhard_well_separated_R"))),
+    ("Generator", "Profile R vs real median R, q0 / q1 / q2", "18.1 vs 18.5 / 17.1 vs 18.9 / 36.9 vs 37.5",
+     lambda: " / ".join(f"{gv('profiles', q, 'generator_R'):.1f} vs {gv('profiles', q, 'real_R_median'):.1f}" for q in ("q0", "q1", "q2"))),
+    ("Generator", "Assignment error, generator vs real median, q0 / q1 / q2", "1.67% vs 2.00% / 1.93% vs 1.80% / 0.11% vs 0.45%",
+     lambda: " / ".join(f"{100 * gv('profiles', q, 'generator_error'):.2f}% vs {100 * gv('profiles', q, 'real_error_median'):.2f}%" for q in ("q0", "q1", "q2"))),
+    ("Generator", "Drift, median abs midpoint shift (sigma), generator vs real, q0 / q1 / q2", "0.06 vs 0.24 / 0.14 vs 0.05 / 0.09 vs 0.10",
+     lambda: " / ".join(f"{gv('drift', q, 'generator', 'abs_median'):.2f} vs {gv('drift', q, 'real', 'abs_median'):.2f}" for q in ("q0", "q1", "q2"))),
+    ("Generator", "Drift, max abs shift (sigma), generator vs real, q1", "0.84 vs 0.46",
+     lambda: f"{gv('drift', 'q1', 'generator', 'abs_max'):.2f} vs {gv('drift', 'q1', 'real', 'abs_max'):.2f}"),
+    ("Generator", "Drift, mean shift (sigma), q0 real vs generator", "+0.23 vs -0.05",
+     lambda: f"{gv('drift', 'q0', 'real', 'mean'):+.2f} vs {gv('drift', 'q0', 'generator', 'mean'):+.2f}"),
     # ------------------------------------------------ Artix-7, full design
     ("Artix-7", "Board design timing (WNS / WHS)", "0.964 / 0.013 ns", lambda: f"{summary(r'WNS\) ([0-9.]+)')} / {summary(r'WHS\) ([0-9.]+)')} ns"),
     ("Artix-7", "Board design totals", "5,612 LUT, 5,015 FF, 4 DSP, 1 BRAM",
