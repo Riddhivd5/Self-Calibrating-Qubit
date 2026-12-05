@@ -146,11 +146,11 @@ python verify.py
 ```
 regenerates every figure, table and summary that is built from saved results (about 1 minute) in a temporary copy, checks that
 the text outputs are identical to the repository, and runs `check_claims.py`. `python verify.py --rtl` also reruns the RTL
-simulations (about 45 minutes, needs Icarus Verilog). The long simulations, the board runs and the Vivado builds are not rerun
+simulations (about 45 minutes, needs Icarus Verilog). The last full `--rtl` pass was on 6 December 2026; the RTL files have not changed since (the frozen-vectors RTL check was run again after that). The long simulations, the board runs and the Vivado builds are not rerun
 (nor `threshold_check.py` and `attribution_feature_check.py`, whose Stim samples differ between computers); the folders above
 name their commands.
 
-Earlier Gate 2 runs are in `results/gate2/`; `results/regression/` holds consistency checks of `ler_comparison.py`.
+Gate 1 and Gate 2 are the project's two milestones: the drift study (file names with `gate1`) and the adaptation work (`gate2`). Earlier Gate 2 runs are in `results/gate2/`; `results/regression/` holds consistency checks of `ler_comparison.py`.
 
 ### Commands behind `results/closed_loop/` (from each folder's `run_config.json`)
 
