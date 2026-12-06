@@ -72,6 +72,7 @@ number here is checked by `check_claims.py`.
 - Detector-gated and always-on adaptation give nearly the same LER.
 - Syndromes are generated with Stim; the board classifies IQ points and adapts, but no syndromes come from real hardware.
 - "No added latency" is measured on the board only with a separate test bitstream (`results/board_latency/`), which contains the classifier and the re-centring block wired as in `rtl/board_top.v` but not the drift monitor or the attribution block. The closed-loop design itself receives classify and update commands one after another over the serial port, so its runs do not overlap the two.
+- The frozen test vectors (`rtl/frozen_vectors/`) are applied to the RTL in simulation. The board is checked against the same bit-exact models through its serial protocol (205 hardware-check commands and 31,515 closed-loop commands, 0 mismatches): the protocol cannot set the per-clock coefficients, resets or per-point step sizes that the stored vectors use, so the vector files themselves are not replayed on the board.
 - Assumed, not measured: the downtime per labelled recalibration (swept in `results/periodic_downtime/`) and a 1 us QEC round.
 
 ## Layout
