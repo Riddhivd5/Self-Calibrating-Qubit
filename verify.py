@@ -12,8 +12,8 @@ check_claims.py recomputes every number of the paper.
 
 Not re-run here (long simulations; their per-window outputs are the raw data the steps above read): results/closed_loop,
 periodic_downtime, gating, noise_sweep, attribution_heldout, attribution_fixed_point, attribution_features, threshold_check,
-sgd_boundary, decoder_check, detector_scoring, gate1_149, gate2, regression; and the board runs and Vivado reports, which need
-the hardware.
+sgd_boundary, decoder_check, detector_scoring, gate1_149, gate2, regression; and the board runs (closed loop, latency test) and
+Vivado reports, which need the hardware.
 Each of those folders names the script and command that made it.
 
 Usage (repo root, needs git; --rtl also needs iverilog): python verify.py [--rtl]

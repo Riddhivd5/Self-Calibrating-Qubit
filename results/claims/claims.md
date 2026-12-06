@@ -49,56 +49,68 @@ Every number below is recomputed from the raw result files by `check_claims.py`.
 | 43 | RTL | Whole design through the serial pins: tests, wrong replies | 7 tests, 0 wrong | 7 tests, 0 wrong | pass |
 | 44 | RTL | Classifier latency during updates: late clocks | 0 | 0 | pass |
 | 45 | RTL | Points classified during updates | 10,644 | 10,644 | pass |
-| 46 | RTL | Re-centring update time on the board | 446-480 clocks (4.5-4.8 us) | 446-480 clocks (4.5-4.8 us) | pass |
-| 47 | Board | Closed-loop runs against the bit-exact model | 31,515 commands, 0 mismatches | 31,515 commands, 0 mismatches | pass |
-| 48 | Board | Hardware check: commands, wrong replies | 205, 0 | 205, 0 | pass |
-| 49 | Board | Final-bitstream repeats of step_q1 and slow_q1 | identical | identical | pass |
-| 50 | LER | Healthy LER (quiet_q1 frozen, 3 seeds) | 0.269% | 0.269% | pass |
-| 51 | LER | Frozen LER under the 1-sigma step (3 seeds) | 5.079% | 5.079% | pass |
-| 52 | LER | LER increase under the step | 18.9x | 18.9x | pass |
-| 53 | LER | Recovery, step: gated | 96.5% | 96.5% | pass |
-| 54 | LER | Recovery, step: always fast | 96.4% | 96.4% | pass |
-| 55 | LER | Recovery, step: periodic 24 h | 86.6% | 86.6% | pass |
-| 56 | LER | Recovery, step: lowest single seed (gated) | 95.7% | 95.7% | pass |
-| 57 | LER | Recovery, slow: gated | 99.6% | 99.6% | pass |
-| 58 | LER | Recovery, slow: always fast | 99.8% | 99.8% | pass |
-| 59 | LER | Recovery, slow: periodic 24 h | 99.2% | 99.2% | pass |
-| 60 | LER | Real q0 frozen / gated (board) | 0.493% / 0.451% | 0.493% / 0.451% | pass |
-| 61 | LER | Real q1 frozen / gated (board) | 0.875% / 0.814% | 0.875% / 0.814% | pass |
-| 62 | LER | Real q2 frozen / gated (board) | 0.035% / 0.034% | 0.035% / 0.034% | pass |
-| 63 | LER | Real q0, q1: 95% intervals of frozen and gated | overlap, overlap | overlap, overlap | pass |
-| 64 | LER | Real q0: periodic 24 h vs gated (board) | 0.436% vs 0.451% | 0.436% vs 0.451% | pass |
-| 65 | LER | Physical drift only: frozen LER (seed 200) healthy vs physical ramp | 0.295% vs 0.549% | 0.295% vs 0.549% | pass |
-| 66 | LER | Physical drift only: gated vs frozen | 0.541% vs 0.549% | 0.541% vs 0.549% | pass |
-| 67 | Detection | Step detected in the first window after onset, no earlier alarm | 7 of 7 runs; windows 1500, 250, 50 shots | 7 of 7 runs; windows 1500, 250, 50 shots | pass |
-| 68 | Convergence | Board: updates to 90% recovery (3 seeds, fast and gated) | 1-2 updates | 1-2 updates | pass |
-| 69 | Convergence | Board: updates to 95% recovery | 1-2 updates | 1-2 updates | pass |
-| 70 | Convergence | Simulation: updates to 90% recovery (8 seeds) | 1-2 updates | 1-2 updates | pass |
-| 71 | Convergence | Simulation, gated: updates to 95% recovery | 1-3 updates | 1-3 updates | pass |
-| 72 | Convergence | Board: recovery after one update | 73-103% | 73-103% | pass |
-| 73 | Downtime | step_q1: gated / periodic 12 h LER | 0.437% / 0.431% | 0.437% / 0.431% | pass |
-| 74 | Downtime | step_q1: periodic 12 h downtime at 10 min / 60 min | 1.36% / 8.14% | 1.36% / 8.14% | pass |
-| 75 | Downtime | step_q1: periodic 24 h LER | 0.951% | 0.951% | pass |
-| 76 | Downtime | slow_q1: gated / periodic 24 h LER | 0.282% / 0.279% | 0.282% / 0.279% | pass |
-| 77 | Downtime | slow_q1: periodic 24 h downtime at 10 min / 60 min | 0.68% / 4.07% | 0.68% / 4.07% | pass |
-| 78 | Downtime | real_q1: gated / periodic 4 h / periodic 24 h / frozen LER | 0.836% / 0.759% / 0.963% / 0.892% | 0.836% / 0.759% / 0.963% / 0.892% | pass |
-| 79 | Downtime | real_q1: periodic 4 h downtime at 10 min / 60 min | 2.60% / 15.62% | 2.60% / 15.62% | pass |
-| 80 | Attribution | Simulation AUC at 0.5x / 1x / 1.5x / 2x / 3x readout error (integer = float) | 0.890 / 0.894 / 0.901 / 0.888 / 0.821 | 0.890 / 0.894 / 0.901 / 0.888 / 0.821 | pass |
-| 81 | Attribution | Board AUC at 1x / 2x | 0.894 / 0.889 | 0.894 / 0.889 | pass |
-| 82 | Attribution | Board AUC without reset errors at 1x / 2x | 1.000 / 0.989 | 1.000 / 0.989 | pass |
-| 83 | Attribution | Board decision = float decision | 1080/1080 | 1080/1080 | pass |
-| 84 | Attribution | Board attribution test: commands, mismatches | 2182, 0 | 2182, 0 | pass |
-| 85 | Attribution | Decay drift called readout at 2x | 44/60 | 44/60 | pass |
-| 86 | Attribution | Reset errors called readout at 1x and 2x | 60/60, 60/60 | 60/60, 60/60 | pass |
-| 87 | Attribution | Closed loop step_q1: alarmed windows called readout (frozen, gated) | 29/29, 2/2 | 29/29, 2/2 | pass |
-| 88 | Attribution | Closed loop physical_quiet_q1: alarmed called readout (frozen, gated) | 0/2, 0/2 | 0/2, 0/2 | pass |
-| 89 | Attribution | Closed loop real q0 / q1 / q2, frozen: alarmed called readout | 133/133, 15/15, 23/23 | 133/133, 15/15, 23/23 | pass |
-| 90 | Real alarms | Board alarms at IBM readout_error changes vs elsewhere, q0 | 89% vs 90% | 89% vs 90% | pass |
-| 91 | Real alarms | Same, q1 | 6% vs 12% | 6% vs 12% | pass |
-| 92 | Real alarms | Same, q2 | 15% vs 16% | 15% vs 16% | pass |
-| 93 | Real alarms | q1: event snapshots alarmed / scored snapshots without event alarmed | 15/17, 0/121 | 15/17, 0/121 | pass |
-| 94 | Real alarms | q0: alarms on the board, all snapshots | 133/149 | 133/149 | pass |
-| 95 | Monitor reference | q0, reference snapshots 1-6 (model): alarms / false alarms | 3 / 142, 0 / 139 | 3 / 142, 0 / 139 | pass |
-| 96 | Monitor reference | q1, reference snapshots 1-6 (model): events alarmed | 11 / 17 | 11 / 17 | pass |
+| 46 | RTL | On-chip latency test, simulation: clean runs pass | 2 of 2 | 2 of 2 | pass |
+| 47 | RTL | On-chip latency test, simulation: control runs reported late | 2 of 2 | 2 of 2 | pass |
+| 48 | RTL | On-chip latency test, simulation: planted faults caught | 3 of 3 | 3 of 3 | pass |
+| 49 | Board | Latency test bitstream, runs judged from the raw records | 6 of 6 clean runs pass, 6 of 6 control runs reported late | 6 of 6 clean runs pass, 6 of 6 control runs reported late | pass |
+| 50 | Board | Latency test: clocks from input to result, idle points / points that entered during an update | 3-3 / 3-3 | 3-3 / 3-3 | pass |
+| 51 | Board | Latency test: points offered, point on every clock / random idle clocks | 12,582,912 / 12,582,912 | 12,582,912 / 12,582,912 | pass |
+| 52 | Board | Latency test: points that entered during an update, point on every clock / random idle clocks | 343,332 / 328,290 | 343,332 / 328,290 | pass |
+| 53 | Board | Latency test: wrong timing / wrong decisions / coefficient changes outside upd_done / taken while busy | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 | pass |
+| 54 | Board | Latency test: results lost | 0 | 0 | pass |
+| 55 | Board | Latency test: update length | 456-466 clocks | 456-466 clocks | pass |
+| 56 | Board | Latency test control (one extra register): clocks from input to result, idle / during an update | 4-4 / 4-4 | 4-4 / 4-4 | pass |
+| 57 | Board | Latency test bitstream: setup and hold slack at 100 MHz | WNS 0.347 ns, WHS 0.019 ns, met: yes | WNS 0.347 ns, WHS 0.019 ns, met: yes | pass |
+| 58 | RTL | Re-centring update time on the board | 446-480 clocks (4.5-4.8 us) | 446-480 clocks (4.5-4.8 us) | pass |
+| 59 | Board | Closed-loop runs against the bit-exact model | 31,515 commands, 0 mismatches | 31,515 commands, 0 mismatches | pass |
+| 60 | Board | Hardware check: commands, wrong replies | 205, 0 | 205, 0 | pass |
+| 61 | Board | Final-bitstream repeats of step_q1 and slow_q1 | identical | identical | pass |
+| 62 | LER | Healthy LER (quiet_q1 frozen, 3 seeds) | 0.269% | 0.269% | pass |
+| 63 | LER | Frozen LER under the 1-sigma step (3 seeds) | 5.079% | 5.079% | pass |
+| 64 | LER | LER increase under the step | 18.9x | 18.9x | pass |
+| 65 | LER | Recovery, step: gated | 96.5% | 96.5% | pass |
+| 66 | LER | Recovery, step: always fast | 96.4% | 96.4% | pass |
+| 67 | LER | Recovery, step: periodic 24 h | 86.6% | 86.6% | pass |
+| 68 | LER | Recovery, step: lowest single seed (gated) | 95.7% | 95.7% | pass |
+| 69 | LER | Recovery, slow: gated | 99.6% | 99.6% | pass |
+| 70 | LER | Recovery, slow: always fast | 99.8% | 99.8% | pass |
+| 71 | LER | Recovery, slow: periodic 24 h | 99.2% | 99.2% | pass |
+| 72 | LER | Real q0 frozen / gated (board) | 0.493% / 0.451% | 0.493% / 0.451% | pass |
+| 73 | LER | Real q1 frozen / gated (board) | 0.875% / 0.814% | 0.875% / 0.814% | pass |
+| 74 | LER | Real q2 frozen / gated (board) | 0.035% / 0.034% | 0.035% / 0.034% | pass |
+| 75 | LER | Real q0, q1: 95% intervals of frozen and gated | overlap, overlap | overlap, overlap | pass |
+| 76 | LER | Real q0: periodic 24 h vs gated (board) | 0.436% vs 0.451% | 0.436% vs 0.451% | pass |
+| 77 | LER | Physical drift only: frozen LER (seed 200) healthy vs physical ramp | 0.295% vs 0.549% | 0.295% vs 0.549% | pass |
+| 78 | LER | Physical drift only: gated vs frozen | 0.541% vs 0.549% | 0.541% vs 0.549% | pass |
+| 79 | Detection | Step detected in the first window after onset, no earlier alarm | 7 of 7 runs; windows 1500, 250, 50 shots | 7 of 7 runs; windows 1500, 250, 50 shots | pass |
+| 80 | Convergence | Board: updates to 90% recovery (3 seeds, fast and gated) | 1-2 updates | 1-2 updates | pass |
+| 81 | Convergence | Board: updates to 95% recovery | 1-2 updates | 1-2 updates | pass |
+| 82 | Convergence | Simulation: updates to 90% recovery (8 seeds) | 1-2 updates | 1-2 updates | pass |
+| 83 | Convergence | Simulation, gated: updates to 95% recovery | 1-3 updates | 1-3 updates | pass |
+| 84 | Convergence | Board: recovery after one update | 73-103% | 73-103% | pass |
+| 85 | Downtime | step_q1: gated / periodic 12 h LER | 0.437% / 0.431% | 0.437% / 0.431% | pass |
+| 86 | Downtime | step_q1: periodic 12 h downtime at 10 min / 60 min | 1.36% / 8.14% | 1.36% / 8.14% | pass |
+| 87 | Downtime | step_q1: periodic 24 h LER | 0.951% | 0.951% | pass |
+| 88 | Downtime | slow_q1: gated / periodic 24 h LER | 0.282% / 0.279% | 0.282% / 0.279% | pass |
+| 89 | Downtime | slow_q1: periodic 24 h downtime at 10 min / 60 min | 0.68% / 4.07% | 0.68% / 4.07% | pass |
+| 90 | Downtime | real_q1: gated / periodic 4 h / periodic 24 h / frozen LER | 0.836% / 0.759% / 0.963% / 0.892% | 0.836% / 0.759% / 0.963% / 0.892% | pass |
+| 91 | Downtime | real_q1: periodic 4 h downtime at 10 min / 60 min | 2.60% / 15.62% | 2.60% / 15.62% | pass |
+| 92 | Attribution | Simulation AUC at 0.5x / 1x / 1.5x / 2x / 3x readout error (integer = float) | 0.890 / 0.894 / 0.901 / 0.888 / 0.821 | 0.890 / 0.894 / 0.901 / 0.888 / 0.821 | pass |
+| 93 | Attribution | Board AUC at 1x / 2x | 0.894 / 0.889 | 0.894 / 0.889 | pass |
+| 94 | Attribution | Board AUC without reset errors at 1x / 2x | 1.000 / 0.989 | 1.000 / 0.989 | pass |
+| 95 | Attribution | Board decision = float decision | 1080/1080 | 1080/1080 | pass |
+| 96 | Attribution | Board attribution test: commands, mismatches | 2182, 0 | 2182, 0 | pass |
+| 97 | Attribution | Decay drift called readout at 2x | 44/60 | 44/60 | pass |
+| 98 | Attribution | Reset errors called readout at 1x and 2x | 60/60, 60/60 | 60/60, 60/60 | pass |
+| 99 | Attribution | Closed loop step_q1: alarmed windows called readout (frozen, gated) | 29/29, 2/2 | 29/29, 2/2 | pass |
+| 100 | Attribution | Closed loop physical_quiet_q1: alarmed called readout (frozen, gated) | 0/2, 0/2 | 0/2, 0/2 | pass |
+| 101 | Attribution | Closed loop real q0 / q1 / q2, frozen: alarmed called readout | 133/133, 15/15, 23/23 | 133/133, 15/15, 23/23 | pass |
+| 102 | Real alarms | Board alarms at IBM readout_error changes vs elsewhere, q0 | 89% vs 90% | 89% vs 90% | pass |
+| 103 | Real alarms | Same, q1 | 6% vs 12% | 6% vs 12% | pass |
+| 104 | Real alarms | Same, q2 | 15% vs 16% | 15% vs 16% | pass |
+| 105 | Real alarms | q1: event snapshots alarmed / scored snapshots without event alarmed | 15/17, 0/121 | 15/17, 0/121 | pass |
+| 106 | Real alarms | q0: alarms on the board, all snapshots | 133/149 | 133/149 | pass |
+| 107 | Monitor reference | q0, reference snapshots 1-6 (model): alarms / false alarms | 3 / 142, 0 / 139 | 3 / 142, 0 / 139 | pass |
+| 108 | Monitor reference | q1, reference snapshots 1-6 (model): events alarmed | 11 / 17 | 11 / 17 | pass |
 
-96 of 96 claims pass.
+108 of 108 claims pass.

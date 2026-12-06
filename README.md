@@ -42,7 +42,7 @@ number here is checked by `check_claims.py`.
 | Where a frozen boundary hurts: frozen / oracle LER under the 1-sigma step, d = 5, simulation | 21.7x at p = 0.0005, 18.8x at 0.001, 7.5x at 0.0035, 5.0x at 0.005; threshold of this noise model about p = 0.007 | `results/noise_sweep/`, `results/threshold_check/` |
 | Readout-vs-physical attribution AUC | 0.894 (1x readout error), 0.889 (2x); 1.000 / 0.989 without reset errors | `results/board_attribution/` |
 | Re-centring logic | 1,091 LUT, 1.72% of the xc7a100t, in the placed and routed design; 0.26% of the RFSoC part | `results/headline_table/` |
-| Classifier latency | 3 clocks (30 ns at 100 MHz), unchanged while the boundary updates (RTL simulation) | `results/classifier_latency/` |
+| Classifier latency | 3 clocks (30 ns at 100 MHz), unchanged while the boundary updates: RTL simulation, and on the board with a separate test bitstream (12,582,912 points per run type, every point 3 clocks, including 343,332 / 328,290 that entered during an update) | `results/classifier_latency/`, `results/board_latency/` |
 | Board against the bit-exact model | 31,515 closed-loop commands, 0 mismatches | `results/board_loop/` |
 
 ## Limitations
@@ -71,7 +71,7 @@ number here is checked by `check_claims.py`.
   parameters, and its drift check against the real centroids is in-sample (`results/generator_validation/`).
 - Detector-gated and always-on adaptation give nearly the same LER.
 - Syndromes are generated with Stim; the board classifies IQ points and adapts, but no syndromes come from real hardware.
-- "No added latency" is shown in RTL simulation: on the board, classify and update commands arrive one after another.
+- "No added latency" is measured on the board only with a separate test bitstream (`results/board_latency/`), which contains the classifier and the re-centring block wired as in `rtl/board_top.v` but not the drift monitor or the attribution block. The closed-loop design itself receives classify and update commands one after another over the serial port, so its runs do not overlap the two.
 - Assumed, not measured: the downtime per labelled recalibration (swept in `results/periodic_downtime/`) and a 1 us QEC round.
 
 ## Layout
@@ -136,6 +136,7 @@ Run everything from the repo root.
 | Headline figure 2: attribution ROC on the board, and the board's alarms on the real data against events and IBM calibration changes | `headline_detector_figure.py` | `results/detector_figure/` |
 | Headline table: resources and latency per block (Artix-7 and RFSoC), closed-loop numbers | `headline_table.py` | `results/headline_table/` |
 | Classifier latency while the boundary is re-centred (RTL simulation) | `rtl/validate_classifier_latency.py` (needs Icarus Verilog) | `results/classifier_latency/` |
+| Classifier latency on the board while the boundary updates: 3 clocks for every point, control with one extra register reported as 4 clocks, bitstream, timing and resources of the test design | `latency_host.py` (board, steps in `BOARD.md` section 7b) | `results/board_latency/` |
 | On-chip classifier latency test in simulation: clean runs, control, three planted faults, serial-port top level | `rtl/validate_latency_test.py` (needs Icarus Verilog) | `results/latency_test/` |
 | Smaller re-centring block identical, clock for clock, to the one in the earlier board runs | `rtl/validate_recentre_equivalence.py` (needs git and Icarus Verilog) | `results/recentre_equivalence/` |
 | Monitor alarms on the real data with a different healthy reference (bit-exact model, sensitivity check) | `monitor_reference_check.py` | `results/monitor_reference/` |

@@ -19,6 +19,7 @@ import sys
 
 import numpy as np
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "rtl"))
 R = "results"
 SEEDS = ("", "_seed1", "_seed2")
 
@@ -291,6 +292,57 @@ def board_cmds():
     return f"{sum(x['commands'] for x in c):,} commands, {sum(x['model_mismatches'] for x in c)} mismatches"
 
 
+def bl(kind):
+    """Board latency test (results/board_latency): the raw records of the clean runs, re-judged here."""
+    import validate_latency_test as vl
+    runs = js("board_latency", "board_latency.json")["runs"]
+    clean = [x["record"] for x in runs if not x["control"]]
+    ctl = [x["record"] for x in runs if x["control"]]
+    if kind == "judged":
+        return f"{sum(vl.passed(r) for r in clean)} of {len(clean)} clean runs pass, {sum(vl.caught(r) for r in ctl)} of {len(ctl)} control runs reported late"
+    if kind == "latency":
+        f = lambda c: f"{min(r['latency_min_' + c] for r in clean)}-{max(r['latency_max_' + c] for r in clean)}"
+        return f"{f('idle')} / {f('busy')}"
+    if kind == "control":
+        return f"{min(r['latency_min_idle'] for r in ctl)}-{max(r['latency_max_idle'] for r in ctl)} / {min(r['latency_min_busy'] for r in ctl)}-{max(r['latency_max_busy'] for r in ctl)}"
+    if kind == "points":
+        out = []
+        for m in (0, 1):
+            rs = [x["record"] for x in runs if not x["control"] and x["mode"] == m]
+            out.append(f"{sum(r['points_in'] for r in rs):,}")
+        return " / ".join(out)
+    if kind == "during":
+        out = []
+        for m in (0, 1):
+            rs = [x["record"] for x in runs if not x["control"] and x["mode"] == m]
+            out.append(f"{sum(r['points_busy'] for r in rs):,}")
+        return " / ".join(out)
+    if kind == "errors":
+        keys = ("wrong_result_timing", "wrong_decisions", "changes_outside_upd_done", "taken_while_busy_or_overflow")
+        return " / ".join(str(sum(r[k] for r in clean)) for k in keys)
+    if kind == "lost":
+        return str(sum(r["points_in"] - r["results_out"] for r in clean))
+    if kind == "update":
+        return f"{min(r['update_clocks_min'] for r in clean)}-{max(r['update_clocks_max'] for r in clean)} clocks"
+    if kind == "timing":
+        t = text("board_latency", "summary.txt")
+        m = re.search(r"\(WNS\) ([-0-9.]+) ns, worst hold slack \(WHS\) ([-0-9.]+) ns, timing met: (\w+)", t)
+        return f"WNS {m.group(1)} ns, WHS {m.group(2)} ns, met: {m.group(3)}"
+    raise KeyError(kind)
+
+
+def lt_sim(kind):
+    import validate_latency_test as vl
+    d = js("latency_test", "latency_test_sim.json")
+    if kind == "faults":
+        return f"{sum(not vl.passed(r) for r in d['faults'].values())} of {len(d['faults'])}"
+    if kind == "control":
+        return f"{sum(vl.caught(r) for r in d['control'].values())} of {len(d['control'])}"
+    if kind == "clean":
+        return f"{sum(vl.passed(r) for r in d['runs'].values())} of {len(d['runs'])}"
+    raise KeyError(kind)
+
+
 A7, RF = 63400, 425280
 OOC = ("board_vivado", "blocks", "blocks_summary.txt")
 ROOC = ("rfsoc_blocks", "blocks_summary.txt")
@@ -388,6 +440,18 @@ CLAIMS = [
           if l.startswith("| ") and "pass" in l])),
     ("RTL", "Classifier latency during updates: late clocks", "0", lambda: lat("late_or_early_clocks")),
     ("RTL", "Points classified during updates", "10,644", lambda: lat("points_classified_during_update")),
+    ("RTL", "On-chip latency test, simulation: clean runs pass", "2 of 2", lambda: lt_sim("clean")),
+    ("RTL", "On-chip latency test, simulation: control runs reported late", "2 of 2", lambda: lt_sim("control")),
+    ("RTL", "On-chip latency test, simulation: planted faults caught", "3 of 3", lambda: lt_sim("faults")),
+    ("Board", "Latency test bitstream, runs judged from the raw records", "6 of 6 clean runs pass, 6 of 6 control runs reported late", lambda: bl("judged")),
+    ("Board", "Latency test: clocks from input to result, idle points / points that entered during an update", "3-3 / 3-3", lambda: bl("latency")),
+    ("Board", "Latency test: points offered, point on every clock / random idle clocks", "12,582,912 / 12,582,912", lambda: bl("points")),
+    ("Board", "Latency test: points that entered during an update, point on every clock / random idle clocks", "343,332 / 328,290", lambda: bl("during")),
+    ("Board", "Latency test: wrong timing / wrong decisions / coefficient changes outside upd_done / taken while busy", "0 / 0 / 0 / 0", lambda: bl("errors")),
+    ("Board", "Latency test: results lost", "0", lambda: bl("lost")),
+    ("Board", "Latency test: update length", "456-466 clocks", lambda: bl("update")),
+    ("Board", "Latency test control (one extra register): clocks from input to result, idle / during an update", "4-4 / 4-4", lambda: bl("control")),
+    ("Board", "Latency test bitstream: setup and hold slack at 100 MHz", "WNS 0.347 ns, WHS 0.019 ns, met: yes", lambda: bl("timing")),
     ("RTL", "Re-centring update time on the board", "446-480 clocks (4.5-4.8 us)", update_clocks),
     # ------------------------------------------------ board
     ("Board", "Closed-loop runs against the bit-exact model", "31,515 commands, 0 mismatches", board_cmds),
