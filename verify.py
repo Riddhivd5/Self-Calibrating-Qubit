@@ -70,6 +70,8 @@ RTL = [  # (step, command, {output written by the step: file in the repository})
      {"classifier_latency.md": "results/classifier_latency/classifier_latency.md"}),
     ("frozen test vectors through the RTL", ["rtl/frozen_vectors.py", "--rtl", "--out-dir", "OUT"],
      {"frozen_vectors_rtl.md": "results/frozen_vectors/frozen_vectors_rtl.md"}),
+    ("on-chip classifier latency test (simulation, control and planted faults)", ["rtl/validate_latency_test.py", "--out-dir", "OUT"],
+     {"latency_test_sim.md": "results/latency_test/latency_test_sim.md"}),
 ]
 TEXT = (".md", ".csv", ".json", ".txt")
 DURATION = re.compile(r"\(\s*[0-9.]+ ?s\)|[0-9.]+ s\b")

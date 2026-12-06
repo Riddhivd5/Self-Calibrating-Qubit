@@ -90,6 +90,7 @@ number here is checked by `check_claims.py`.
 | `rtl/` | Baseline discriminator (`discriminator.v`, Q1.15); drift monitor (`fire_rate_detector.v`, model `detector_model.py`); readout-vs-physical attribution (`attribution.v`, model `attribution_model.py`, detector layout `attr_layout.vh`); label-free boundary re-centring (`recentre.v`, model `recentre_model.py`, table `sigmoid_lut.mem`); board top level with UART (`board_top.v`, `uart.v`, pins `board_top.xdc`, protocol and model `board_model.py`); Vivado scripts `build.tcl`, `program.tcl` and `synth_blocks.tcl` (each block on its own); a testbench and a `validate_*.py` script for each block |
 | `board_host.py`, `BOARD.md`, `board_results_report.py` | Host program for the board (find, check against the model, closed loop), the steps to build, program and run on the Arty A7-100T, and the summary of the board runs |
 | `tests/` | Generator tests (`python -m pytest tests`) |
+| `rtl/latency_engine.v`, `rtl/latency_test_top.v`, `rtl/build_latency.tcl`, `latency_host.py` | On-chip classifier latency test: a point on every clock into the classifier and the re-centring block while the boundary updates, input-to-result clocks counted on chip (separate bitstream; steps in `BOARD.md` section 7b). Settings and points table: `rtl/latency_cfg.vh`, `rtl/latency_points.mem` |
 | `rtl/frozen_vectors/` | Frozen test vectors for the classifier and the re-centring block: stimulus files of the file-driven testbenches, the expected responses from the bit-exact models, and `SHA256SUMS` |
 | `results/` | Outputs of the scripts below; each folder holds the summary the paper quotes |
 
@@ -135,6 +136,7 @@ Run everything from the repo root.
 | Headline figure 2: attribution ROC on the board, and the board's alarms on the real data against events and IBM calibration changes | `headline_detector_figure.py` | `results/detector_figure/` |
 | Headline table: resources and latency per block (Artix-7 and RFSoC), closed-loop numbers | `headline_table.py` | `results/headline_table/` |
 | Classifier latency while the boundary is re-centred (RTL simulation) | `rtl/validate_classifier_latency.py` (needs Icarus Verilog) | `results/classifier_latency/` |
+| On-chip classifier latency test in simulation: clean runs, control, three planted faults, serial-port top level | `rtl/validate_latency_test.py` (needs Icarus Verilog) | `results/latency_test/` |
 | Smaller re-centring block identical, clock for clock, to the one in the earlier board runs | `rtl/validate_recentre_equivalence.py` (needs git and Icarus Verilog) | `results/recentre_equivalence/` |
 | Monitor alarms on the real data with a different healthy reference (bit-exact model, sensitivity check) | `monitor_reference_check.py` | `results/monitor_reference/` |
 | Every number of the paper, recomputed from the raw files | `check_claims.py` | `results/claims/claims.md` |

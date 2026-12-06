@@ -123,6 +123,38 @@ Each run writes `board_summary.md` (LER per arm with 95% intervals, the software
 update time in clocks and microseconds), `board_steps.csv` (one row per arm and step, with the board timestamp) and
 `run_config.json`. The line `Board replies checked against the bit-exact model: N commands, 0 mismatches` must say 0.
 
+## 7b. Latency test on the board (separate bitstream, about 30 minutes)
+
+This measures on the board what the simulation in `results/classifier_latency/` shows: the classifier takes 3 clocks from input
+to result whether or not the re-centring block is computing an update. It is a separate bitstream
+(`rtl/latency_test_top.v`, built by `rtl/build_latency.tcl`); the closed-loop design and its results are not touched.
+The board offers a new IQ point to the classifier and to the re-centring block on every clock, counts on chip the clocks
+from each input to its result (separately for points that enter during an update), and sends back one record.
+
+Build (about 10-30 minutes; Windows or Linux, from the repo root):
+```
+vivado -mode batch -source rtl/build_latency.tcl
+```
+The last lines must say `timing met: yes` and `bitstream written`. Program the board with it:
+```
+vivado -mode batch -source rtl/program.tcl -tclargs build/latency_test_100mhz/latency_test_top.bit
+```
+Run the test (3 repeats of 4 runs, about 1 minute; press BTN0 first if it does not answer):
+```
+python latency_host.py --out-dir results/board_latency --bit build/latency_test_100mhz/latency_test_top.bit
+```
+It prints one line per run and ends with `All pass: True`. The four runs are: a point on every clock, random idle clocks, and the
+same two with a control that adds one register behind the classifier outputs (these must be reported late, 4 clocks).
+Copy the build reports next to the result (Windows / Linux):
+```
+mkdir results\board_latency && copy build\latency_test_100mhz\*.txt results\board_latency\
+```
+```
+mkdir -p results/board_latency && cp build/latency_test_100mhz/*.txt results/board_latency/
+```
+To go back to the closed-loop design, program `build/board_100mhz/board_top.bit` again (or rebuild it with `rtl/build.tcl`).
+Rehearsal without a board: `python latency_host.py --out-dir /tmp/rehearsal --sim --repeats 1` (needs Icarus Verilog).
+
 ## 8. Keep the results
 
 Copy the Vivado reports next to the other results (Windows / Linux):
